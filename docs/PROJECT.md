@@ -579,7 +579,7 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 | Game | Version | Players | Voice | Spec doc |
 | --- | --- | --- | --- | --- |
 | Sketch Battle | v1 | 4–16, two teams | No | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
-| Flip 7 | v2, next (D62) | 3–18 | No | To write |
+| Flip 7 | v2, next (D62) | 3–18 | No | [`docs/games/flip-7/flip-7.md`](games/flip-7/flip-7.md) |
 | Trio | v2, after Flip 7 (D62) | 3–6 | No | To write |
 | Codenames | v2 | 4–16, two teams | Later | To write |
 | Secret Hitler | v2 | 5–10 | Yes | To write |
