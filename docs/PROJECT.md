@@ -120,6 +120,7 @@ Every agreed decision in one place. Sections below explain the details.
 | D63 | Platform | **Chat in two levels.** *Room chat*: everyone in the room reads and posts, for the room's whole life (idle, setup, playing, results); it is where people pick the next game, and where spectators and non-players talk during a game. *Game chat*: only while a game runs, read and posted by its seated players; a game may split it (e.g. one channel per team) and decides per phase who may post (`chat` in the contract). While a game runs, seated players don't receive room chat (it shows only an unread count) unless the game sets `roomChatDuringPlay`, because spectators may see hidden information (the Sketch Battle word, D46). Each person is sent only the channels they may read, like `view`. Chat lives in the Room object (last `CHAT_HISTORY` messages per channel, sent on join), saves like live moves (D55), is never stored in D1, and closes with the room; game channels close when the game ends. Messages are plain text, at most `CHAT_MAX_LENGTH` characters, rate-limited per connection (`CHAT_LIMIT`). Replaces the single "in-room text chat" row in Scope. Task 038 | 2026-11-23 |
 | D64 | Copyright | **Brand-named games get a neutral id.** A game based on an existing title shows its real name under D17, but its id (which never changes and is stored in every game record, D58) is our own name, ready to become the display name if D17's conditions ever end. Flip 7 is `bust-or-bank` ("Bust or Bank"). Codenames, Secret Hitler and Trio get theirs when their specs are written. Before the first brand-named game goes live, D17's `robots.txt` and `noindex` are added | 2026-11-23 |
 | D65 | UI | **`motion` for card movement.** Cards flying between places on the table (a pile to a player, a player to the discard pile) need animation between two points, which `tw-animate-css` can't do and D30 rules out by hand. `motion` is added to `packages/ui` for that only; every other animation stays `tw-animate-css`. First used by Flip 7 (F15); added in its screens task | 2026-11-23 |
+| D66 | Product | **More quick games after Trio: Skull, Just One, Love Letter, Fake Artist, then No Thanks!** Same reasons as D62: turn-based or everyone-at-once, no voice or chat (clues and bids are structured moves, not messages), small state. Just One (3–12 online, co-op) and Fake Artist (5–10, reuses the Sketch Battle canvas) are picked because Trio, Skull and Love Letter stop at 6 and game nights have 8–12 people. No Thanks! is optional filler. Each gets a spec first and a neutral id (D64); word lists are our own (D17). Backups if game nights grow: 6 Nimmt!, Herd Mentality, Hues and Cues; Magical Athlete later (about 30 character powers to test). Order now: chat (038), Flip 7, Trio, game night 1, Skull, Just One, Love Letter, Fake Artist, No Thanks!, then voice, Codenames, Secret Hitler. Extends D62 | 2026-11-23 |
 
 ## Scope: v1 vs later
 
@@ -583,6 +584,11 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 | Sketch Battle | v1 | 4–16, two teams | No | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
 | Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | No | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
 | Trio | v2, after Flip 7 (D62) | 3–6 | No | To write |
+| Skull | v2, after Trio (D66) | 3–6 | No | To write |
+| Just One | v2, after Skull (D66) | 3–12, co-op | No | To write |
+| Love Letter | v2, after Just One (D66) | 2–6 | No | To write |
+| Fake Artist | v2, after Love Letter (D66) | 5–10 | No | To write |
+| No Thanks! | v2, optional (D66) | 3–7 | No | To write |
 | Codenames | v2 | 4–16, two teams | Later | To write |
 | Secret Hitler | v2 | 5–10 | Yes | To write |
 
@@ -639,8 +645,9 @@ Work happens in focused sessions, one doc or one build step per session, so each
 4. **Sketch Battle v1:** plan `docs/plans/04-sketch-battle.md`. Platform tasks first (019b live moves and lean saves, D55; 019c presence, D56), then five game phases (D43), each playable on its own: core round, full match, showdown, settings, polish. Engine + tests from the spec first in each, then the UI. The step-by-step checklist is at the end of the spec.
 5. **Chat and quick games (D62, D63):** room and game chat (038), then Flip 7 and Trio, each spec first.
 6. **Game night 1:** Tap Race, Sketch Battle, Flip 7 and Trio with 8–12 people; collect feedback; tune `config.ts`.
-7. **v2:** voice, Codenames and Secret Hitler specs and builds, learn controls tour, admin caps + kill switch.
-8. **v3:** stats and leaderboards.
+7. **More quick games (D66):** Skull, Just One, Love Letter, Fake Artist, then No Thanks!, each spec first.
+8. **v2:** voice, Codenames and Secret Hitler specs and builds, learn controls tour, admin caps + kill switch.
+9. **v3:** stats and leaderboards.
 
 **Success check after 3–4 weeks:** do people come back for game night without being pushed? If yes, keep adding games by demand. If no, stop and keep what we learned.
 
