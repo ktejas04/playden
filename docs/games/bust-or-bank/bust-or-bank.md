@@ -34,7 +34,7 @@ Game rule decisions live here (D57). Platform decisions stay in `docs/PROJECT.md
 | F4 | **(ours)** A tie for the top score at game end: only the tied players play another round, repeated until one leads (as flip7cards.com; the rulebook doesn't cover it) | 2026-11-23 |
 | F5 | **(ours)** A player Flip Three'd before the deal reaches them still gets their dealt card if they're still active (the rulebook's "three or four cards" after the deal); flip7cards.com offers Hit or Stay instead | 2026-11-23 |
 | F6 | **(ours)** Deferred actions from a Flip Three resolve in the order they were drawn, as long as the player who drew them hasn't busted. Freezing yourself with the first doesn't cancel the second: you still choose its target among active players, and it's discarded if nobody is active. A Flip Three resolved this way runs completely, its own deferred actions included, before the next deferred action | 2026-11-23 |
-| F7 | **(ours)** Turn timer (`TURN_SECONDS`, default 30; the rulebook has none). When an online player's timer runs out the server acts for them: **Stay** if they have a card, otherwise **Hit**; an action's target is **themselves**; a spare Second Chance goes to the next eligible player in seat order. Away players are waited for instead (F12) | 2026-11-23 |
+| F7 | **(ours)** Turn timer (`TURN_SECONDS`, default 30; the rulebook has none). When an online player's timer runs out the server **plays for them**: one random legal move from the game seed (Hit or Stay, any eligible target or recipient; Hit when they have no card), the same as the host's Play for them (F12), and whatever happens, happens. Away players are waited for instead (F12) | 2026-11-23 |
 | F8 | **(ours)** A choice with only one possible answer is made for the player (an action when you're the only active player goes on you; a spare Second Chance with one eligible player goes to them) | 2026-11-23 |
 | F9 | **(ours)** If the deck and the discard pile are both empty when a card must be drawn, the round ends at once and every active player banks as if they had stayed | 2026-11-23 |
 | F10 | **(ours)** No card-counting help: players see how many cards are left in the deck and the discard pile, not which ones. Every card in front of a player is public, so nothing but the deck order is hidden | 2026-11-23 |
@@ -171,7 +171,7 @@ round score = 0                                             if busted
   - If the away player is the host, host passes on after 60 s (D40) and the new host gets the options.
   - On return they get a fresh `TURN_SECONDS`.
 - Away players don't hold up the round summary's Continue (F13).
-- **Left or banned:** out of the game for good (`onPlayerLeft`). If active, they're out of the round and their line scores 0. A pending choice of theirs: the action card is discarded; a spare Second Chance goes to the next eligible player in seat order. They're skipped as dealer. Their seat stays on the table, empty.
+- **Left or banned:** out of the game for good (`onPlayerLeft`). If active, they're out of the round and their line scores 0. A pending choice of theirs: the action card is discarded; a spare Second Chance goes to a random eligible player (from the seed). They're skipped as dealer. Their seat stays on the table, empty.
 - If only one seated player remains, the game ends and they win.
 - Late arrivals spectate. Spectators see everything players see.
 
@@ -344,7 +344,7 @@ Turn-based and small: one move per Hit, Stay or choice, a few per round per play
 **Platform**
 - moves out of turn are refused with a reason
 - a choice for an ineligible player is refused with a reason
-- when an online player's timer runs out, a player with a card stays and one without hits; an action's target is the player themselves (F7)
+- when an online player's timer runs out, the server makes a random legal move from the seed for them, the same as Play for them (F7)
 - an away player's real choice pauses the game and stops the timer; their dealt card and single-answer choices still happen (F12)
 - the host gets the away options only after `AWAY_WAIT_SECONDS`, and only the host can use them
 - Play for them makes a random legal move from the seed (same seed, same move), and the next real choice pauses again
