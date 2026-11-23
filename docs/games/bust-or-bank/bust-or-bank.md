@@ -1,8 +1,8 @@
 # Flip 7 — game spec
 
-Id: `flip-7` · Version: v2, next game (D62) · Not built yet · Players: 3–18, no teams · Voice: no · Last updated: 2026-11-23
+Id: `bust-or-bank` (display name **Flip 7**, F11) · Version: v2, next game (D62) · Not built yet · Players: 3–18, no teams · Voice: no · Last updated: 2026-11-23
 
-A push-your-luck card game. Each round, players take cards one at a time, trying to bank as many points as they can without drawing a number they already have. The rules follow the official rulebook (The Op, ruleset 3.1, checked 2026-11-23). Where the rulebook says nothing, a rule marked **(ours)** fills the gap, and section 2 records it. The name is kept so players recognise it (D17); card art, look and sounds are our own.
+A push-your-luck card game. Each round, players take cards one at a time, trying to bank as many points as they can without drawing a number they already have. The rules follow the official rulebook (The Op, ruleset 3.1, checked 2026-11-23). Where the rulebook says nothing, a rule marked **(ours)** fills the gap, and section 2 records it. Players see the name Flip 7 so they recognise it (D17); the id is our own, so a rename never touches stored records (F11). Card art, look and sounds are our own.
 
 Sources: official rules PDF (https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2025/12/FLIP_7-RULES.pdf); research notes in `gameplay/flip_7.md`, which also list how flip7cards.com breaks the official rules (we don't copy those).
 
@@ -38,6 +38,7 @@ Game rule decisions live here (D57). Platform decisions stay in `docs/PROJECT.md
 | F8 | **(ours)** A choice with only one possible answer is made for the player (an action when you're the only active player goes on you; a spare Second Chance with one eligible player goes to them) | 2026-11-23 |
 | F9 | **(ours)** If the deck and the discard pile are both empty when a card must be drawn, the round ends at once and every active player banks as if they had stayed | 2026-11-23 |
 | F10 | **(ours)** No card-counting help: players see how many cards are left in the deck and the discard pile, not which ones. Every card in front of a player is public, so nothing but the deck order is hidden | 2026-11-23 |
+| F11 | Id `bust-or-bank`, display name **Flip 7** while D17 holds (private, free, unindexed). If PlayDen opens to strangers or takes money, the display name becomes **Bust or Bank**; the id and every record stay as they are (D64) | 2026-11-23 |
 
 ## 3. Terms
 
@@ -299,7 +300,7 @@ Hit and Stay buttons, a player's line and n/7, the Second Chance icon, the targe
 
 ## 20. Implementation checklist
 
-- [ ] 0xx — `pnpm new-game flip-7 "Flip 7"`; deck, deal, turns, scoring and game end with the tests in section 17
+- [ ] 0xx — `pnpm new-game bust-or-bank "Flip 7"`; deck, deal, turns, scoring and game end with the tests in section 17
 - [ ] 0xx — Actions: Freeze, Flip Three chains, Second Chance passing; timers, away and leaving
 - [ ] 0xx — Screens: phone rows, Hit/Stay, the choice sheet, round summary, results, PC table
 - [ ] 0xx — Play-test with 3, 8 and 18 test players; goes live by dropping `devOnly`

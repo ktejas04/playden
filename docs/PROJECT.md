@@ -118,6 +118,7 @@ Every agreed decision in one place. Sections below explain the details.
 | D61 | Platform | A game may refuse a move quietly (`{ ok: false, reason, quiet: true }`): the move only came too late to count, so the room drops it and sends the player no error. Sketch Battle uses it for strokes and clears that arrive after the drawer's turn ended (a teammate's correct guess, time up, the showdown handoff), which used to pop up "Only the drawer can draw" mid-line | 2026-11-18 |
 | D62 | Product | **Flip 7 and Trio come before Codenames and Secret Hitler.** They are turn-based card games with no timers, live moves or voice, and a small hidden hand that `view` already handles, so they are the cheapest games to add and give game nights variety beyond Sketch Battle. Order now: room and game chat (038), Flip 7, Trio, game night, voice, Codenames, Secret Hitler. Each still needs its spec in `docs/games/` before it is built. Changes D3 | 2026-11-23 |
 | D63 | Platform | **Chat in two levels.** *Room chat*: everyone in the room reads and posts, for the room's whole life (idle, setup, playing, results); it is where people pick the next game, and where spectators and non-players talk during a game. *Game chat*: only while a game runs, read and posted by its seated players; a game may split it (e.g. one channel per team) and decides per phase who may post (`chat` in the contract). While a game runs, seated players don't receive room chat (it shows only an unread count) unless the game sets `roomChatDuringPlay`, because spectators may see hidden information (the Sketch Battle word, D46). Each person is sent only the channels they may read, like `view`. Chat lives in the Room object (last `CHAT_HISTORY` messages per channel, sent on join), saves like live moves (D55), is never stored in D1, and closes with the room; game channels close when the game ends. Messages are plain text, at most `CHAT_MAX_LENGTH` characters, rate-limited per connection (`CHAT_LIMIT`). Replaces the single "in-room text chat" row in Scope. Task 038 | 2026-11-23 |
+| D64 | Copyright | **Brand-named games get a neutral id.** A game based on an existing title shows its real name under D17, but its id (which never changes and is stored in every game record, D58) is our own name, ready to become the display name if D17's conditions ever end. Flip 7 is `bust-or-bank` ("Bust or Bank"). Codenames, Secret Hitler and Trio get theirs when their specs are written. Before the first brand-named game goes live, D17's `robots.txt` and `noindex` are added | 2026-11-23 |
 
 ## Scope: v1 vs later
 
@@ -579,7 +580,7 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 | Game | Version | Players | Voice | Spec doc |
 | --- | --- | --- | --- | --- |
 | Sketch Battle | v1 | 4–16, two teams | No | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
-| Flip 7 | v2, next (D62) | 3–18 | No | [`docs/games/flip-7/flip-7.md`](games/flip-7/flip-7.md) |
+| Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | No | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
 | Trio | v2, after Flip 7 (D62) | 3–6 | No | To write |
 | Codenames | v2 | 4–16, two teams | Later | To write |
 | Secret Hitler | v2 | 5–10 | Yes | To write |
