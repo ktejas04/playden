@@ -10,7 +10,7 @@ A game is not built until its spec exists here. Create its folder with `pnpm new
 | --- | --- | --- |
 | Tap Race | Live warm-up game (D54) | [tap-race.md](tap-race.md) |
 | Sketch Battle | v1 | [sketch-battle.md](sketch-battle.md) |
+| Flip 7 | v2, next (D62) | To write |
+| Trio | v2, after Flip 7 (D62) | To write |
 | Codenames | v2 | To write |
 | Secret Hitler | v2 | To write |
-| Trio | v3 | To write |
-| Flip 7 | v3 | To write |

@@ -57,7 +57,7 @@ Every agreed decision in one place. Sections below explain the details.
 | --- | --- | --- | --- |
 | D1 | Product | Private, invite-only site for our WhatsApp community; no paywall | 2026-11-10 |
 | D2 | Product | v1 = platform basics + Sketch Battle only; ship in hours, iterate | 2026-11-10 |
-| D3 | Product | Game order: Sketch Battle (v1); Codenames, Secret Hitler (v2); Trio, Flip 7 (v3) | 2026-11-10 |
+| D3 | Product | **Changed by D62.** Game order: Sketch Battle (v1); Codenames, Secret Hitler (v2); Trio, Flip 7 (v3) | 2026-11-10 |
 | D4 | Hosting | Everything on Cloudflare free tier: one Worker (static assets + API + WebSockets), Durable Objects, D1, Realtime SFU | 2026-11-10 |
 | D5 | Hosting | One free `*.workers.dev` address for site and server; no domain until needed | 2026-11-10 |
 | D6 | Stack | TypeScript monorepo, pnpm, React + Vite + Tailwind, Vitest | 2026-11-10 |
@@ -116,6 +116,8 @@ Every agreed decision in one place. Sections below explain the details.
 | D59 | Rooms | **Ban vs Remove, admins in rooms, and who was in a room.** Ban is a game action: the host takes a player's seat in this session (setup or play); they stay in the room, can spectate and play the next game. Remove is a room action: the host takes someone out of the room; they can't rejoin until it closes. A player seated in a running game can't be removed: the host bans them first (the server refuses with "They're playing. Ban them from the game first"); the host's game screen offers only Ban, and Remove stays on the room screen (no new UI). Admins are regular people inside rooms unless they're host: only the host can remove anyone, the host can ban or remove an admin, and an admin who isn't host controls nothing in the room; admin power lives on the admin page (approvals, account bans, D22). A drop is never a departure: a seated player keeps their seat for the whole game and slides back in; anyone else away past the 60 s grace is gone. D1 adds `room_members`, one row per visit (id, room_id, user_id, joined_at, left_at, leave_reason: left, removed, timed_out, room_closed): a visit starts on arrival and ends on a final departure, coming back starts a new visit so earlier ones keep their reason (as games keep their old rows), and at most one visit per person per room is open; `game_participants.leave_reason` is left or banned. Changes D42 (admins could remove anyone and couldn't be removed; removal worked mid-game) | 2026-11-13 |
 | D60 | Product | Sketch Battle goes live (drops `devOnly`, as Tap Race did in D54) so the owner can test the full game with real players under real load; FIX commits follow from what that finds. Polish (035–037) and the Platform extras still come before the full community release | 2026-11-18 |
 | D61 | Platform | A game may refuse a move quietly (`{ ok: false, reason, quiet: true }`): the move only came too late to count, so the room drops it and sends the player no error. Sketch Battle uses it for strokes and clears that arrive after the drawer's turn ended (a teammate's correct guess, time up, the showdown handoff), which used to pop up "Only the drawer can draw" mid-line | 2026-11-18 |
+| D62 | Product | **Flip 7 and Trio come before Codenames and Secret Hitler.** They are turn-based card games with no timers, live moves or voice, and a small hidden hand that `view` already handles, so they are the cheapest games to add and give game nights variety beyond Sketch Battle. Order now: room and game chat (038), Flip 7, Trio, game night, voice, Codenames, Secret Hitler. Each still needs its spec in `docs/games/` before it is built. Changes D3 | 2026-11-23 |
+| D63 | Platform | **Chat in two levels.** *Room chat*: everyone in the room reads and posts, for the room's whole life (idle, setup, playing, results); it is where people pick the next game, and where spectators and non-players talk during a game. *Game chat*: only while a game runs, read and posted by its seated players; a game may split it (e.g. one channel per team) and decides per phase who may post (`chat` in the contract). While a game runs, seated players don't receive room chat (it shows only an unread count) unless the game sets `roomChatDuringPlay`, because spectators may see hidden information (the Sketch Battle word, D46). Each person is sent only the channels they may read, like `view`. Chat lives in the Room object (last `CHAT_HISTORY` messages per channel, sent on join), saves like live moves (D55), is never stored in D1, and closes with the room; game channels close when the game ends. Messages are plain text, at most `CHAT_MAX_LENGTH` characters, rate-limited per connection (`CHAT_LIMIT`). Replaces the single "in-room text chat" row in Scope. Task 038 | 2026-11-23 |
 
 ## Scope: v1 vs later
 
@@ -131,14 +133,14 @@ v1 is one game, room codes and Google sign-in with approval: enough to run a rea
 | Sketch Battle | v1 | Full rules incl. streaks, head starts, the showdown; built in five game phases (D43) |
 | Spectators | v1 | Watch both teams; join a team in the next game (D46) |
 | Mobile-friendly layout | v1 | Portrait-first |
-| In-room text chat | v1 | Also used for guesses in Sketch Battle |
-| Codenames | v2 | Text clues; voice later |
+| Room chat and game chat | v1 | Two levels (D63); Sketch Battle's guesses stay in its own feed |
+| Trio, Flip 7 | v2 | Turn-based card games, no voice; before Codenames (D62) |
+| Codenames | v2 | Text clues, game chat; voice later |
 | Secret Hitler | v2 | Needs voice |
-| Voice chat | v2 | Cloudflare SFU, phase-based muting |
+| Voice chat | v2 | Cloudflare SFU, phase-based muting; same two levels as text chat (D63) |
 | Learn controls tour | v2 | Per game, phone and PC |
 | Rules card + hints toggle | v2 | Per game |
 | Capacity caps + kill switch | v2 | Admin page grows these |
-| Trio, Flip 7 | v3 | UI-only games |
 | Stats and leaderboards | v3 | Needs the database |
 | Interactive tutorials, bots | Later | Only if people ask |
 | Heavier games (Catan, Splendor, …) | Later | One at a time, by demand |
@@ -193,7 +195,7 @@ Players load the site and open one WebSocket, all from one Worker address; the W
 | Web app | Screens, input, drawing canvas, countdown display | Decide anything about the game |
 | API worker | Serving the site, Google login, sessions, room routing | Hold game state |
 | Lobby object | Room codes, live room list, caps | Run games |
-| Room object | One room's players, state, timers, voice rules | Contain game rules |
+| Room object | One room's players, state, timers, chat channels, voice rules | Contain game rules |
 | Game modules | Rules, scoring, what each player may see | Network, storage, clocks |
 | Database | Users, approvals, login sessions; the record of rooms, games and who played (D58) | Live game state (that lives in each room's own storage) |
 | Voice relay (v2) | Forwarding audio | Decide who may speak |
@@ -269,6 +271,13 @@ interface GameDefinition<State, Move, View, Config, Delta = unknown> {
   onDeadline(state: State, now: number): { state: State; events: GameEvent[] };
   onPlayerLeft(state: State, playerId: string): { state: State; events: GameEvent[] };
   result(state: State): GameResult | null;     // null while in progress
+  chat?: GameChatRules<State>;                 // D63; without it: one game channel of all seated players, open all game
+}
+
+interface GameChatRules<State> {
+  channels?(state: State): { id: string; label: string; members: string[] }[]; // e.g. one per team
+  canPost?(state: State, playerId: string, channelId: string, now: number): { ok: true } | { ok: false; reason: string };
+  roomChatDuringPlay?: true;   // seated players keep receiving room chat mid-game (no hidden information)
 }
 ```
 
@@ -311,11 +320,13 @@ Each room is one Durable Object holding one WebSocket per player; a single Lobby
 | Client → server | `game.pick`, `game.setConfig`, `game.join`, `game.switchTeam`, `game.shuffleTeams`, `game.spectate`, `game.leave`, `game.start`, `game.ban`, `game.end`, `game.playAgain`, `game.returnToRoom` | Session controls (D51, D53) |
 | Client → server | `move` | A game move, checked by the game's `moveSchema`, e.g. `{type:"guess", text:"elephant"}` or a stroke batch |
 | Client → server | `game.resync` (D55) | Ask for the full view after a gap in deltas |
+| Client → server | `chat.send` (D63) | `{channel: "room" \| "game:<id>", text}` |
 | Server → client | `snapshot`, `pong`, `removed`, `replaced`, `error` | Room members and host, clock, removal, Play here (D49), a refused message |
 | Server → client | `game.status` | The session: phase, game, settings, players, spectators |
 | Server → client | `game.view` | This viewer's full view (join, reconnect, resync, or games without `delta`) |
 | Server → client | `game.delta` (D55) | What changed for this viewer, numbered |
 | Server → client | `game.events`, `game.notice` | Events for animations; mid-game leave or ban notices |
+| Server → client | `chat.channels`, `chat.history`, `chat.message`, `chat.unread` (D63) | Channels this person may read and post in; recent messages on join; a new message; room chat's unread count for seated players mid-game |
 
 The client never assumes a move worked; it waits for the server's view or delta (it may show its own guess faded until then).
 
@@ -380,6 +391,8 @@ Voice runs through Cloudflare's Realtime SFU: each player uploads one audio stre
 - Secret Hitler: executed players are muted for the rest of the game.
 - Codenames (later): spymasters muted while their team is guessing.
 - Mafia (later): everyone muted at night except the mafia's own channel.
+
+**Two levels, as text chat (D63).** A room voice channel for everyone, and a game voice channel for seated players while a game runs; the game's per-phase rules decide who may speak.
 
 **Player controls:** mute/unmute, push-to-talk option, per-player volume, a speaking indicator on each seat. Voice is off by default in non-voice games.
 
@@ -566,10 +579,10 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 | Game | Version | Players | Voice | Spec doc |
 | --- | --- | --- | --- | --- |
 | Sketch Battle | v1 | 4–16, two teams | No | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
+| Flip 7 | v2, next (D62) | 3–18 | No | To write |
+| Trio | v2, after Flip 7 (D62) | 3–6 | No | To write |
 | Codenames | v2 | 4–16, two teams | Later | To write |
 | Secret Hitler | v2 | 5–10 | Yes | To write |
-| Trio | v3 | 3–6 | No | To write |
-| Flip 7 | v3 | 3–18 | No | To write |
 
 Each game's rules, settings and decisions are in its spec (D57). Sketch Battle's mechanics copy drawbattle.io; its name, look and words are ours (D17).
 
@@ -622,9 +635,10 @@ Work happens in focused sessions, one doc or one build step per session, so each
 2. **Setup:** monorepo, Google sign-in + approval queue + admin page, one Room object, Worker deploy via GitHub Actions; a deployed "hello room" where two phones on different networks see each other join. Plan: `docs/plans/02-setup.md`. Then write the Sketch Battle spec (D21).
 3. **Game platform:** dev test-player sign-in, seeded randomness, game registry with the dev-only Tap Race, rooms that run games, teams and spectators, away seats. Plan: `docs/plans/03-game-platform.md`. Caps, kill switch, live room list, ban kicks from live rooms and PWA move to "Platform extras" before the first full community release.
 4. **Sketch Battle v1:** plan `docs/plans/04-sketch-battle.md`. Platform tasks first (019b live moves and lean saves, D55; 019c presence, D56), then five game phases (D43), each playable on its own: core round, full match, showdown, settings, polish. Engine + tests from the spec first in each, then the UI. The step-by-step checklist is at the end of the spec.
-5. **Game night 1:** play with 8–12 people; collect feedback; tune `config.ts`.
-6. **v2:** voice, Codenames and Secret Hitler specs and builds, learn controls tour, admin caps + kill switch.
-7. **v3:** Trio, Flip 7, stats and leaderboards.
+5. **Chat and quick games (D62, D63):** room and game chat (038), then Flip 7 and Trio, each spec first.
+6. **Game night 1:** Tap Race, Sketch Battle, Flip 7 and Trio with 8–12 people; collect feedback; tune `config.ts`.
+7. **v2:** voice, Codenames and Secret Hitler specs and builds, learn controls tour, admin caps + kill switch.
+8. **v3:** stats and leaderboards.
 
 **Success check after 3–4 weeks:** do people come back for game night without being pushed? If yes, keep adding games by demand. If no, stop and keep what we learned.
 

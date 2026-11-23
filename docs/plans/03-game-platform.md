@@ -17,7 +17,7 @@ A room can run any game that implements `GameDefinition`: the host picks a game,
 ## Out of scope (later)
 
 - Lobby object, caps, kill switch, live room list.
-- General chat (Sketch Battle's feed is its guesses).
+- General chat: now room chat and game chat, task 038 (D63). Sketch Battle's feed stays its guesses.
 - A ban ending a live room seat.
 - PWA install and Wake Lock.
 
