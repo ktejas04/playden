@@ -34,11 +34,15 @@ Game rule decisions live here (D57). Platform decisions stay in `docs/PROJECT.md
 | F4 | **(ours)** A tie for the top score at game end: only the tied players play another round, repeated until one leads (as flip7cards.com; the rulebook doesn't cover it) | 2026-11-23 |
 | F5 | **(ours)** A player Flip Three'd before the deal reaches them still gets their dealt card if they're still active (the rulebook's "three or four cards" after the deal); flip7cards.com offers Hit or Stay instead | 2026-11-23 |
 | F6 | **(ours)** Deferred actions from a Flip Three resolve in the order they were drawn, as long as the player who drew them hasn't busted. Freezing yourself with the first doesn't cancel the second: you still choose its target among active players, and it's discarded if nobody is active. A Flip Three resolved this way runs completely, its own deferred actions included, before the next deferred action | 2026-11-23 |
-| F7 | **(ours)** Turn timer (`TURN_SECONDS`, default 30; the rulebook has none). When it runs out the server acts for the player: **Stay** if they have a card, otherwise **Hit**; an action's target is **themselves**; a spare Second Chance goes to the next eligible player in seat order. Away players get `AWAY_TURN_SECONDS` | 2026-11-23 |
+| F7 | **(ours)** Turn timer (`TURN_SECONDS`, default 30; the rulebook has none). When an online player's timer runs out the server acts for them: **Stay** if they have a card, otherwise **Hit**; an action's target is **themselves**; a spare Second Chance goes to the next eligible player in seat order. Away players are waited for instead (F12) | 2026-11-23 |
 | F8 | **(ours)** A choice with only one possible answer is made for the player (an action when you're the only active player goes on you; a spare Second Chance with one eligible player goes to them) | 2026-11-23 |
 | F9 | **(ours)** If the deck and the discard pile are both empty when a card must be drawn, the round ends at once and every active player banks as if they had stayed | 2026-11-23 |
 | F10 | **(ours)** No card-counting help: players see how many cards are left in the deck and the discard pile, not which ones. Every card in front of a player is public, so nothing but the deck order is hidden | 2026-11-23 |
 | F11 | Id `bust-or-bank`, display name **Flip 7** while D17 holds (private, free, unindexed). If PlayDen opens to strangers or takes money, the display name becomes **Bust or Bank**; the id and every record stay as they are (D64) | 2026-11-23 |
+| F12 | **(ours)** **Away players are waited for**, as in Sketch Battle. Moves that need no choice still happen for them (their dealt card; F8's single-answer choices). When an away player has a real choice (Hit or Stay, a target, a Second Chance recipient), the game pauses: their timer stops and everyone sees "Waiting for <name>". After `AWAY_WAIT_SECONDS` (60) the host gets **Keep waiting**, **Play for them** or **Ban from game**. **Play for them** makes one random legal move from the game seed (Hit or Stay, any eligible target or recipient), and whatever happens, happens; the next real choice pauses again. If the away player is the host, host passes on after 60 s (D40) and the new host gets the options. A returning player gets a fresh `TURN_SECONDS` | 2026-11-23 |
+| F13 | **(ours)** Round end as Sketch Battle's summary: a modal card everyone taps **Continue** on; away players aren't waited for, and a player who tapped can start the next round `FORCE_NEXT_SECONDS` (10) after tapping (SB5). Then the dealer chip moves to the next seat and the round opens with a "Round 4 · Meera deals" banner, no 3-2-1 (the platform's 3-2-1 runs only at game start). The banner-only start is a trial | 2026-11-23 |
+| F14 | **(ours)** Every seat's score is public and live: a token shows **total + this round's points so far** (falls back to the total on a bust). Every line is public. Nothing is counted for the player beyond that (F10) | 2026-11-23 |
+| F15 | Owner's screens (2026-11-23): a round table on phone and PC alike (an oval, tall on a phone, wide on a PC), each player a token around it, you always at the bottom; draw and discard piles in the middle; cards fly from the draw pile to the player they go to (the `motion` library, D65, for card flights only). Hit and Stay in a docked panel, not a modal (a trial). Layout reference: Blood on the Clocktower's town square (`gameplay/botc.png`), our own art (D17) | 2026-11-23 |
 
 ## 3. Terms
 
@@ -101,7 +105,7 @@ The round ends when **no player is active** or someone gets a **Flip 7**, or by 
 1. Score every line (section 8). Busted lines score 0. Players still active when a Flip 7 ends the round bank their line.
 2. Add round scores to totals.
 3. Every card in a line, unused Second Chances included, goes to the discard pile. Cards are never put back into the deck between rounds.
-4. If any total is **≥ `TARGET_SCORE`**, the game ends (section 9). Otherwise the dealer passes on and the next round starts after `ROUND_END_SECONDS`.
+4. If any total is **≥ `TARGET_SCORE`**, the game ends (section 9). Otherwise the round summary opens, and after Continue the dealer passes on and the next round starts (F13).
 
 ### 6.4 Running out of cards
 
@@ -160,8 +164,14 @@ round score = 0                                             if busted
 
 ## 10. Disconnects and leaving
 
-- **Away (dropped):** keeps their seat (D51, D56). On their turn or pending choice, the timer is `AWAY_TURN_SECONDS`, then F7's automatic choice. They slide back in when they return.
-- **Left or banned:** out of the game for good (`onPlayerLeft`). If active, they're out of the round and their line scores 0. A pending choice of theirs: the action card is discarded; a spare Second Chance goes by F7's rule. They're skipped as dealer.
+- **Away (dropped):** keeps their seat (D51, D56) and their line, Second Chance and total.
+  - The deal goes on for them: they get their card. Single-answer choices are made for them (F8).
+  - A real choice of theirs (Hit or Stay, a target, a Second Chance recipient) pauses the game: the timer stops and everyone sees "Waiting for Asha… 0:42" (F12).
+  - After `AWAY_WAIT_SECONDS` the host gets **Keep waiting** / **Play for them** / **Ban from game**. Play for them makes one random legal move from the seed, and the next real choice pauses again. Keep waiting asks again after another `AWAY_WAIT_SECONDS`.
+  - If the away player is the host, host passes on after 60 s (D40) and the new host gets the options.
+  - On return they get a fresh `TURN_SECONDS`.
+- Away players don't hold up the round summary's Continue (F13).
+- **Left or banned:** out of the game for good (`onPlayerLeft`). If active, they're out of the round and their line scores 0. A pending choice of theirs: the action card is discarded; a spare Second Chance goes to the next eligible player in seat order. They're skipped as dealer. Their seat stays on the table, empty.
 - If only one seated player remains, the game ends and they win.
 - Late arrivals spectate. Spectators see everything players see.
 
@@ -169,11 +179,12 @@ round score = 0                                             if busted
 
 Everything is public except the deck order (F10). Every viewer gets the same view, plus their own available moves:
 
-- each seated player: name, total, line (cards in draw order, marked duplicate on a bust), status (active, stayed, busted, frozen, left, sitting out in a tiebreak), Second Chance held, round score so far, Flip 7 progress (n/7)
-- dealer, whose turn it is, any pending choice (who, which card, eligible targets) and its deadline
+- each seated player: name, colour, seat, total, round points so far, line (cards in draw order, the duplicate marked on a bust), status (active, stayed, busted, frozen, away, left, sitting out in a tiebreak), Second Chance held, Flip 7 progress (n/7)
+- dealer, whose turn it is, any pending choice (who, which card, eligible targets) and its deadline, or "waiting for" an away player and since when
 - deck count and discard count (no contents)
 - round number, `TARGET_SCORE`, tiebreak flag
-- the last round's summary until the next round starts
+- the round summary and who has tapped Continue, until the next round starts
+- for the host only: the away options once `AWAY_WAIT_SECONDS` has passed
 
 ## 12. Moves
 
@@ -183,30 +194,80 @@ Everything is public except the deck order (F10). Every viewer gets the same vie
 | `{type: "stay"}` | Same | Same, and their line has a card |
 | `{type: "target", playerId}` | Player with a pending action | `playerId` is an eligible active player |
 | `{type: "give", playerId}` | Player with a spare Second Chance | `playerId` is active, not them, holds none |
+| `{type: "continue"}` | Any seated player | Round summary |
+| `{type: "startNext"}` | A player who tapped Continue | `FORCE_NEXT_SECONDS` after their tap |
+| `{type: "away", choice: "wait" \| "play" \| "ban"}` | Host | The away options are showing |
 
-Refusal reasons, shown to the player: "It's not your turn", "You need a card before you can stay", "Choose a player who's still in the round", "They already have a Second Chance", "Wait for the cards". No live moves (D55): every move saves once.
+Refusal reasons, shown to the player: "It's not your turn", "You need a card before you can stay", "Choose a player who's still in the round", "They already have a Second Chance", "Wait for the cards", "Only the host can decide". Ban goes through the platform's `game.ban` (D59). No live moves (D55): every move saves once.
 
 ## 13. Pacing
 
-The engine resolves a Hit, a Flip Three or a whole deal in one step, so the server is never waiting on animation. The UI plays the events one card at a time, `REVEAL_MS` apart. The next turn's deadline and the earliest accepted move start after `REVEAL_MS` × the cards revealed, so nobody acts on a card they haven't seen ("Wait for the cards", quiet).
+The engine resolves a Hit, a Flip Three or a whole deal in one step, so the server never waits on animation. The UI plays the events one card at a time, `REVEAL_MS` apart. The next turn's deadline and the earliest accepted move start after `REVEAL_MS` × the cards revealed, so nobody acts on a card they haven't seen ("Wait for the cards", quiet).
 
 ## 14. Screens and interactions
 
-**Phone (portrait):**
+### 14.1 The table (phone and PC)
 
-- Top: round, target, deck count, the turn timer.
-- A list of player rows, the current player highlighted and kept in view: name, total, status chip, Second Chance icon, dealer chip, n/7, and the line as small cards (numbers in a row, modifiers and actions above them, as the rulebook lays them out).
-- Your own row is pinned at the bottom above two large buttons, **Hit** and **Stay**, enabled only on your turn (Stay disabled with no cards).
-- A pending choice opens a sheet: "Freeze who?" / "Flip Three on who?" / "Give your Second Chance to?" listing eligible players with their line and total; yourself first where allowed.
-- Bust, Freeze, Flip 7 and Second Chance saves get a short banner on the affected row.
+The same round table on every screen (F15): an oval, tall on a phone, wide on a PC. You always sit at the bottom; everyone else follows in seat order clockwise. Spectators see seat 1 at the bottom.
 
-**PC:** the same rows as a table around a central deck and discard pile; buttons and the choice sheet in the same places.
+**A seat (token):**
+- avatar circle in the player's colour (D34) with initials, name under it
+- **score:** total + this round's points so far, live (F14); on a bust it drops back to the total
+- **D** chip on the dealer, shield on a Second Chance holder, 7 pips for Flip 7 progress
+- a small fanned **card stack** in front of the token, toward the middle, with the round points on it
+- the player whose turn it is: a yellow outline and a **ring around the token that drains with the timer**
+- status:
+  - **busted:** dimmed, red ✗, the duplicate outlined
+  - **frozen:** dimmed, icy blue tint, ❄
+  - **stayed:** dimmed, ✓ "Banked 32"
+  - **away:** greyed, "away" tag; on their choice, "Waiting for Asha… 0:42" in the middle
+  - **left:** an empty seat
 
-**Round summary** (`ROUND_END_SECONDS`): each player's round score and the change to their total, the Flip 7 player first, busts marked; then the next round deals.
+**The middle:** draw pile with its count, discard pile with its count, "Round 4 · Target 200", whose turn it is, and one line for the latest event ("Asha froze Ravi").
 
-**Results:** standings by total, the winner on top, then rounds played and Flip 7s and busts per player. Play again and Return to room come from the platform (D51).
+**Cards panel:** PC, beside the table; phone, below it. It shows your line in large cards (numbers in a row, modifiers and actions above, as the rulebook lays them out) with your round points. Tap another player's stack and their line replaces yours, with "← My cards"; it switches back to yours when your turn starts.
 
-Components come from `packages/ui` (shadcn/ui); card faces are our own design.
+### 14.2 Your turn
+
+A docked panel slides up at the bottom with **HIT** (yellow, the main action) and **STAY**, and the 30 s timer. It never covers the table, since deciding needs it (F15, a trial). Stay is disabled with no cards ("You need a card first"). Off your turn the panel is gone. PC keys: H = Hit, S = Stay.
+
+### 14.3 Choosing a player
+
+When you draw Freeze or Flip Three, or a spare Second Chance:
+- a prompt in the middle: "Flip Three — choose a player", with the timer
+- every eligible token pulses; the others dim. You first where allowed
+- tap a token, then confirm on the chip that appears ("Flip Three on Asha ✓"); tap elsewhere to change
+- everyone else sees "Ravi is choosing who to freeze…"
+
+Then it plays out by itself: Freeze ices the token over; Flip Three sends three cards to their stack one at a time, with busts, saves, Flip 7 and any deferred action following (the target picks those the same way).
+
+### 14.4 Animations
+
+`motion` (D65) only for cards moving between places; everything else with `tw-animate-css`. Reduced motion: fades only.
+
+- **Card draw:** the top card flies from the draw pile to the token's stack and turns face up, `REVEAL_MS` each
+- **The deal:** one card to each seat in order, starting after the dealer
+- **Bust:** the duplicate pair flashes red, the token dims
+- **Freeze:** the token frosts over and shows "Banked 24"
+- **Second Chance save:** the shield and the duplicate fly to the discard pile; "Saved!"
+- **Second Chance given:** the card flies from one token to the other
+- **Flip 7:** a full-width "FLIP 7! +15" banner, the token glows, the round ends
+- **Your turn:** the panel slides up; Android phones vibrate once
+- **Round end:** cards sweep from every stack to the discard pile
+- **New round:** the D chip slides to the next token, then the "Round 4 · Meera deals" banner
+
+### 14.5 Round summary (F13)
+
+A modal card over the table, as Sketch Battle's: one row per player, the Flip 7 player first, then by round points; the round points, the total counting up, busts and freezes marked; "Next dealer: Meera". **Continue** at the bottom, a tick by each name that tapped; after `FORCE_NEXT_SECONDS`, those who tapped get **Start next round**.
+
+### 14.6 Results, away and spectators
+
+- **Results:** the platform's results (D51): standings by total with the winner on top, Flip 7s and busts per player, then Play again or Return to room.
+- **Host's away options:** a small card for the host only: "Asha has been away 1 min" with Keep waiting, Play for them, Ban from game.
+- **Spectators:** the same table, no turn panel; the bottom reads "Spectating · you can join the next game". They can open any player's cards.
+- **Chat:** nothing is hidden, so the game sets `roomChatDuringPlay` (D63): spectators and players share room chat all game. Game chat stays for players.
+
+Components come from `packages/ui` (shadcn/ui); card faces and tokens are our own design.
 
 ## 15. Settings (`config.ts`)
 
@@ -214,8 +275,8 @@ Components come from `packages/ui` (shadcn/ui); card faces are our own design.
 | --- | --- | --- |
 | `TARGET_SCORE` | 200 | Yes, 100–500 in steps of 50 |
 | `TURN_SECONDS` | 30 | Yes, 10–120 |
-| `AWAY_TURN_SECONDS` | 10 | No |
-| `ROUND_END_SECONDS` | 8 | No |
+| `AWAY_WAIT_SECONDS` | 60 | No |
+| `FORCE_NEXT_SECONDS` | 10 | No |
 | `REVEAL_MS` | 600 | No |
 | `FLIP_7_COUNT` | 7 | No |
 | `FLIP_7_BONUS` | 15 | No |
@@ -223,7 +284,7 @@ Components come from `packages/ui` (shadcn/ui); card faces are our own design.
 
 ## 16. Free-tier budget
 
-Turn-based and small: one move per Hit or Stay, a few per round per player, each saved once with one alarm. A 10-round game with 18 players is about 1,000 moves, far below the daily 100,000 rows written (D33).
+Turn-based and small: one move per Hit, Stay or choice, a few per round per player, each saved once with one alarm. A 10-round game with 18 players is about 1,000 moves, far below the daily 100,000 rows written (D33).
 
 ## 17. Edge cases (each becomes a test)
 
@@ -283,15 +344,22 @@ Turn-based and small: one move per Hit or Stay, a few per round per player, each
 **Platform**
 - moves out of turn are refused with a reason
 - a choice for an ineligible player is refused with a reason
-- when the timer runs out, a player with a card stays and one without hits; an action's target is the player themselves (F7)
-- an away player's turn uses `AWAY_TURN_SECONDS`
+- when an online player's timer runs out, a player with a card stays and one without hits; an action's target is the player themselves (F7)
+- an away player's real choice pauses the game and stops the timer; their dealt card and single-answer choices still happen (F12)
+- the host gets the away options only after `AWAY_WAIT_SECONDS`, and only the host can use them
+- Play for them makes a random legal move from the seed (same seed, same move), and the next real choice pauses again
+- Keep waiting asks again after another `AWAY_WAIT_SECONDS`
+- a returning player gets a fresh `TURN_SECONDS`
+- the round summary waits for every connected player's Continue, not away players'
+- Start next round is refused before `FORCE_NEXT_SECONDS` after the player's own tap, and for players who haven't tapped
+- a token's score is the total plus round points so far, and the total alone after a bust
 - a leaving player's pending action is discarded and they're skipped as dealer
 - moves before the revealed cards have played out are refused quietly (section 13)
 - the view never contains the deck order
 
 ## 18. Learn-controls tour (v2)
 
-Hit and Stay buttons, a player's line and n/7, the Second Chance icon, the target sheet, the deck count.
+The turn panel, a token's score and pips, opening a player's cards, choosing a player, the draw pile count.
 
 ## 19. Open questions
 
@@ -302,5 +370,6 @@ Hit and Stay buttons, a player's line and n/7, the Second Chance icon, the targe
 
 - [ ] 0xx — `pnpm new-game bust-or-bank "Flip 7"`; deck, deal, turns, scoring and game end with the tests in section 17
 - [ ] 0xx — Actions: Freeze, Flip Three chains, Second Chance passing; timers, away and leaving
-- [ ] 0xx — Screens: phone rows, Hit/Stay, the choice sheet, round summary, results, PC table
+- [ ] 0xx — Mockup of the round table on phone and PC (as Sketch Battle's 020)
+- [ ] 0xx — Screens: the table, tokens, cards panel, turn panel, choosing a player, card flights (`motion`, D65), round summary, results
 - [ ] 0xx — Play-test with 3, 8 and 18 test players; goes live by dropping `devOnly`
