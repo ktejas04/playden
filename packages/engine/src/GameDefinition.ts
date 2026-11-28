@@ -42,6 +42,11 @@ export interface Transition<State> {
   live?: true;
 }
 
+/** Who sent a move, beyond their id: games may offer host-only moves (e.g. deciding for an away player). */
+export interface MoveContext {
+  isHost: boolean;
+}
+
 /** Game moves one connection may send: a burst, then this many a second (D54, D55). */
 export interface MoveLimit {
   perSecond: number;
@@ -82,8 +87,20 @@ export interface GameDefinition<State, Move, View, Config, Delta = unknown> {
   moveSchema: z.ZodType<Move>;
 
   setup(seats: Seat[], config: Config, seed: number, now: number): State;
-  validate(state: State, playerId: string, move: Move, now: number): Validation;
-  apply(state: State, playerId: string, move: Move, now: number): Transition<State>;
+  validate(
+    state: State,
+    playerId: string,
+    move: Move,
+    now: number,
+    context?: MoveContext,
+  ): Validation;
+  apply(
+    state: State,
+    playerId: string,
+    move: Move,
+    now: number,
+    context?: MoveContext,
+  ): Transition<State>;
   /** What one player may see. Hidden information never goes into another player's view. */
   view(state: State, playerId: string | "spectator"): View;
   /**

@@ -1,4 +1,4 @@
-import { type ReactNode, createContext, useContext, useMemo } from "react";
+import { type ReactNode, createContext, useCallback, useContext, useMemo } from "react";
 import { assignPlayerColors, playerColor } from "../playerColor";
 
 const PlayerColors = createContext<ReadonlyMap<string, number>>(new Map());
@@ -14,4 +14,10 @@ export function PlayerColorsProvider({ ids, children }: { ids: string[]; childre
 /** This player's colour slot in the current room, or their usual one outside rooms. */
 export function usePlayerColor(id: string): number {
   return useContext(PlayerColors).get(id) ?? playerColor(id);
+}
+
+/** The same as usePlayerColor, as a function, for handing to a game's screen (D67). */
+export function usePlayerColorOf(): (id: string) => number {
+  const colors = useContext(PlayerColors);
+  return useCallback((id: string) => colors.get(id) ?? playerColor(id), [colors]);
 }

@@ -2,6 +2,7 @@ import {
   type AnyGame,
   type GameEvent,
   type GameResult,
+  type MoveContext,
   type Seat,
   createRng,
   seatForNewcomer,
@@ -407,6 +408,7 @@ export function applyMove(
   playerId: string,
   raw: unknown,
   now: number,
+  context: MoveContext = { isHost: false },
 ): TableOutcome {
   const { session } = table;
   if (!session || session.phase === "setup") return refuse("The game hasn't started");
@@ -417,13 +419,13 @@ export function applyMove(
   if (role === null) return refuse("You're not in this game");
   const parsed = game.moveSchema.safeParse(raw);
   if (!parsed.success) return refuse("That move isn't valid");
-  const verdict = game.validate(session.state, playerId, parsed.data, now);
+  const verdict = game.validate(session.state, playerId, parsed.data, now, context);
   if (!verdict.ok) {
     return verdict.quiet
       ? { ok: false, reason: verdict.reason, quiet: true }
       : refuse(verdict.reason);
   }
-  const { state, events, live } = game.apply(session.state, playerId, parsed.data, now);
+  const { state, events, live } = game.apply(session.state, playerId, parsed.data, now, context);
   return settle(table, { ...session, state }, game, events, live);
 }
 

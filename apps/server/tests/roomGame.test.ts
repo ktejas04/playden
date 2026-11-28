@@ -243,6 +243,51 @@ describe("starting", () => {
   });
 });
 
+describe("move context (039)", () => {
+  /** Tap Race, recording the context each move reaches the game with. */
+  function recording() {
+    const seen: unknown[] = [];
+    const game: typeof tapRace = {
+      ...tapRace,
+      validate: (state, playerId, move, now, context) => {
+        seen.push({ step: "validate", context });
+        return tapRace.validate(state, playerId, move, now);
+      },
+      apply: (state, playerId, move, now, context) => {
+        seen.push({ step: "apply", context });
+        return tapRace.apply(state, playerId, move, now);
+      },
+    };
+    return { game, seen };
+  }
+
+  it("tells the game whether the mover is the host", () => {
+    const { game, seen } = recording();
+    const table = playing(ben, chi);
+    ok(applyMove(table, game, HOST, tap, NOW + 1, { isHost: true }));
+    ok(applyMove(table, game, ben.id, tap, NOW + 1, { isHost: false }));
+    expect(seen).toEqual([
+      { step: "validate", context: { isHost: true } },
+      { step: "apply", context: { isHost: true } },
+      { step: "validate", context: { isHost: false } },
+      { step: "apply", context: { isHost: false } },
+    ]);
+  });
+
+  it("treats a move as not the host's when no context is given", () => {
+    const { game, seen } = recording();
+    ok(applyMove(playing(ben, chi), game, HOST, tap, NOW + 1));
+    expect(seen[0]).toEqual({ step: "validate", context: { isHost: false } });
+  });
+
+  it("games that ignore the context play exactly as before", () => {
+    const table = playing(ben, chi);
+    const without = ok(applyMove(table, tapRace, ben.id, tap, NOW + 1));
+    const withHost = ok(applyMove(table, tapRace, ben.id, tap, NOW + 1, { isHost: true }));
+    expect(withHost).toEqual(without);
+  });
+});
+
 describe("the start countdown", () => {
   const COUNTDOWN = 3_000;
   const counting = () =>

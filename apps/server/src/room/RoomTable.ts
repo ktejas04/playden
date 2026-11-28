@@ -171,7 +171,9 @@ export class RoomTable {
         return run((table) => returnToRoom(table));
       case "move":
         return run((table, game) =>
-          needGame(game, (g) => applyMove(table, g, person.id, message.move, now)),
+          needGame(game, (g) =>
+            applyMove(table, g, person.id, message.move, now, { isHost: person.id === hostId }),
+          ),
         );
     }
   }

@@ -384,9 +384,11 @@ export function GameScreen({
           </p>
           <h1 className="truncate font-heading text-2xl font-bold">{game.definition.name}</h1>
         </div>
-        <Badge variant={role === "player" ? "default" : "outline"} className="h-7 px-2.5 text-sm">
-          {role === "player" ? "Playing" : "Spectating"}
-        </Badge>
+        {phase !== "results" && (
+          <Badge variant={role === "player" ? "default" : "outline"} className="h-7 px-2.5 text-sm">
+            {role === "player" ? "Playing" : "Spectating"}
+          </Badge>
+        )}
         {menuItems.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -444,6 +446,12 @@ export function GameScreen({
           me={role === "player" ? me : "spectator"}
           sendMove={(move) => send({ type: "move", move })}
           serverNow={serverNow}
+          isHost={isHost}
+          onBan={
+            ban && phase === "playing"
+              ? (playerId) => ban({ id: playerId, name: nameOf(playerId) })
+              : undefined
+          }
         />
       )}
 

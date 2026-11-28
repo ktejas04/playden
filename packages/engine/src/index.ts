@@ -4,6 +4,7 @@ export {
   type GameDefinition,
   type GameEvent,
   type GameResult,
+  type MoveContext,
   type MoveLimit,
   type Ok,
   type Rejection,

@@ -269,15 +269,17 @@ export function checkPlaythrough<S, M, V, C, D>(
     const chosen = pick(rng, candidates);
     rng = chosen.rng;
     const { seat, move } = chosen.value;
+    // The first seat plays the host, so host-only moves get tried too.
+    const context = { isHost: seat.id === fixture.seats[0]?.id };
     try {
-      const verdict = game.validate(state, seat.id, move, now);
+      const verdict = game.validate(state, seat.id, move, now, context);
       if (!verdict.ok) {
         if (typeof verdict.reason !== "string" || !verdict.reason.trim()) {
           return [`${at()}: a rejection has no reason to show the player`];
         }
         continue;
       }
-      const transition = game.apply(state, seat.id, move, now);
+      const transition = game.apply(state, seat.id, move, now, context);
       const problems = checkTransition(game, fixture, state, transition, `${at()} (move)`);
       if (problems.length > 0) return problems;
       state = deepFreeze(transition.state);

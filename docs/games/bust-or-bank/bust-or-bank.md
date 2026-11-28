@@ -41,8 +41,11 @@ Game rule decisions live here (D57). Platform decisions stay in `docs/PROJECT.md
 | F11 | Id `bust-or-bank`, display name **Flip 7** while D17 holds (private, free, unindexed). If PlayDen opens to strangers or takes money, the display name becomes **Bust or Bank**; the id and every record stay as they are (D64) | 2026-11-23 |
 | F12 | **(ours)** **Away players are waited for**, as in Sketch Battle. Moves that need no choice still happen for them (their dealt card; F8's single-answer choices). When an away player has a real choice (Hit or Stay, a target, a Second Chance recipient), the game pauses: their timer stops and everyone sees "Waiting for <name>". After `AWAY_WAIT_SECONDS` (60) the host gets **Keep waiting**, **Play for them** or **Ban from game**. **Play for them** makes one random legal move from the game seed (Hit or Stay, any eligible target or recipient), and whatever happens, happens; the next real choice pauses again. If the away player is the host, host passes on after 60 s (D40) and the new host gets the options. A returning player gets a fresh `TURN_SECONDS` | 2026-11-23 |
 | F13 | **(ours)** Round end as Sketch Battle's summary: a modal card everyone taps **Continue** on; away players aren't waited for, and a player who tapped can start the next round `FORCE_NEXT_SECONDS` (10) after tapping (SB5). Then the dealer chip moves to the next seat and the round opens with a "Round 4 · Meera deals" banner, no 3-2-1 (the platform's 3-2-1 runs only at game start). The banner-only start is a trial | 2026-11-23 |
-| F14 | **(ours)** Every seat's score is public and live: a token shows **total + this round's points so far** (falls back to the total on a bust). Every line is public. Nothing is counted for the player beyond that (F10) | 2026-11-23 |
-| F15 | Owner's screens (2026-11-23): a round table on phone and PC alike (an oval, tall on a phone, wide on a PC), each player a token around it, you always at the bottom; draw and discard piles in the middle; cards fly from the draw pile to the player they go to (the `motion` library, D65, for card flights only). Hit and Stay in a docked panel, not a modal (a trial). Layout reference: Blood on the Clocktower's town square (`gameplay/botc.png`), our own art (D17) | 2026-11-23 |
+| F14 | **(ours)** Every seat's score is public and live: a token shows the **banked total**, and this round's points beside it in a chip: amber while they can still be lost, green with a tick once banked (stayed or frozen), red "Bust" on a bust. The total never includes points at risk: that tension is the game (changed 2026-11-26 after the owner's play test; it was total + round points). Every line is public. Nothing is counted for the player beyond that (F10) | 2026-11-26 |
+| F15 | Owner's screens (2026-11-23, revised 2026-11-26): a round table on phone and PC alike (**a true circle, "Monte Carlo": emerald felt, a turned mahogany rail, a thin brass pinstripe**, sized by the width or height left, whichever is smaller; walnut was found muddy and navy with a black rail plain; the owner picked Monte Carlo from ten felt-and-rail designs on 2026-11-28, `gameplay/flip7/v3 (2026-11-26)/table-designs (felt + rail)/`), each player a token around it, you always at the bottom; draw and discard piles in the middle; cards fly from the draw pile to the player they go to (the `motion` library, D65, for card flights only). Hit and Stay in a docked panel, not a modal (a trial). Layout reference: Blood on the Clocktower's town square (`gameplay/botc.png`), our own art (D17) | 2026-11-23 |
+| F16 | Owner's play test (2026-11-26, `gameplay/flip7/`, task 042): the cards are the game, so they are the largest, most readable thing on screen. One card shape for every card (numbers, modifiers, actions); number colours have their own palette, not the player palette; no text under 12 px; no D chip or Flip 7 dots on the table (the cards and the round banner say it); the hand panel shows seven number slots as the Flip 7 progress; Hit and Stay at Sketch Battle's sizes; at game over the game draws nothing under the platform's results | 2026-11-26 |
+| F17 | Owner (2026-11-28): a drawn card is seen by everyone, as when a real card is turned over. A card drawn on a turn or in a Flip Three turns face up in the middle of the table at full size, holds so all can read it ("Ben drew 7"), then flies to where it ends up. The next decision and its timer start only once it has (section 13), so no time is added or taken. Freeze and Flip Three wait face up in the middle while their drawer picks; the deal stays quick, small cards to each seat | 2026-11-28 |
+| F18 | Owner (2026-11-29): nobody saw the card that ended the game; the results replaced the table at once. The round that decides the game now plays out like any other: its last card is revealed and lands, then a "Final round" summary names the winner and stays up `FINAL_SUMMARY_SECONDS`, with no countdown or buttons (as Sketch Battle's last result), then the platform's results. The game reports its result only then (phase `final`, then `over`), as Sketch Battle shows its last round before its results | 2026-11-29 |
 
 ## 3. Terms
 
@@ -202,34 +205,34 @@ Refusal reasons, shown to the player: "It's not your turn", "You need a card bef
 
 ## 13. Pacing
 
-The engine resolves a Hit, a Flip Three or a whole deal in one step, so the server never waits on animation. The UI plays the events one card at a time, `REVEAL_MS` apart. The next turn's deadline and the earliest accepted move start after `REVEAL_MS` × the cards revealed, so nobody acts on a card they haven't seen ("Wait for the cards", quiet).
+The engine resolves a Hit, a Flip Three or a whole deal in one step, so the server never waits on animation. The UI plays the events one card at a time, `REVEAL_MS` apart for a hit, `FLIP_THREE_REVEAL_MS` for each of a Flip Three's cards (F17), and `DEAL_REVEAL_MS` for the deal, so an 18-seat deal takes about 5 s). The next turn's deadline and the earliest accepted move start after `REVEAL_MS` × the cards revealed, so nobody acts on a card they haven't seen ("Wait for the cards", quiet).
 
 ## 14. Screens and interactions
 
 ### 14.1 The table (phone and PC)
 
-The same round table on every screen (F15): an oval, tall on a phone, wide on a PC. You always sit at the bottom; everyone else follows in seat order clockwise. Spectators see seat 1 at the bottom.
+The same round table on every screen (F15): a circle of emerald felt inside a turned mahogany rail with a thin brass pinstripe, as large as the width or the height left allows (the game panel fills the window, D67). Every avatar is centred exactly on the rail ring, whatever the player count; the name plate always hangs just below it. Seats size themselves from their share of the ring (large, medium, small), so 8, 10, 12 and 18 players stay uncrowded. You always sit at the bottom; everyone else follows in seat order clockwise. Spectators see seat 1 at the bottom.
 
 **A seat (token):**
-- avatar circle in the player's colour (D34) with initials, name under it
-- **score:** total + this round's points so far, live (F14); on a bust it drops back to the total
-- **D** chip on the dealer, shield on a Second Chance holder, 7 pips for Flip 7 progress
-- a small fanned **card stack** in front of the token, toward the middle, with the round points on it
-- the player whose turn it is: a yellow outline and a **ring around the token that drains with the timer**
+- avatar circle in the player's room colour (D34, `colorOf`) with initials; name under it; a "You" chip on yours
+- **score (F14):** the total score, large, and a chip for this round: amber "+21" (at risk), green "✓ +21" after staying or "❄ +21" after a Freeze (safe), red "Bust" (lost)
+- shield on a Second Chance holder
+- their cards in front of the token, toward the middle, numbers first, then bonus and action cards; placed in px just clear of the seat's own avatar and name plate; the fan narrows to its share of the ring as players are added; tap to see them large
+- the player whose turn it is: one **ring around the token that drains with the timer**, red in the last quarter
 - status:
   - **busted:** dimmed, red ✗, the duplicate outlined
-  - **frozen:** dimmed, icy blue tint, ❄
-  - **stayed:** dimmed, ✓ "Banked 32"
-  - **away:** greyed, "away" tag; on their choice, "Waiting for Asha… 0:42" in the middle
+  - **frozen:** dimmed, ❄
+  - **stayed:** dimmed, ✓
+  - **away:** greyed, away icon; on their choice, "Waiting for Asha… 0:42" in the middle
   - **left:** an empty seat
 
-**The middle:** draw pile with its count, discard pile with its count, "Round 4 · Target 200", whose turn it is, and one line for the latest event ("Asha froze Ravi").
+**The middle:** the deck and the discard pile, straight (not tilted), each with its count in a badge on the card and its label below. A phone-sized table (under 400 px) has no room for them: it shows only the short status in the middle, and the last move with the deck and discard counts sits at the top of the action panel under the table. Otherwise the middle shows whose turn it is (`text-2xl`) and one line for the latest event ("Asha froze Ravi", `text-base`). "Round 4 · Target 200" sits in the board's top-left corner.
 
-**Cards panel:** PC, beside the table; phone, below it. It shows your line in large cards (numbers in a row, modifiers and actions above, as the rulebook lays them out) with your round points. Tap another player's stack and their line replaces yours, with "← My cards"; it switches back to yours when your turn starts.
+**Hand panel:** PC, a rail beside the table as tall as it; phone, below the table. Your cards, large and always the same size: **Numbers x/7 for a Flip 7** with seven slots (filled, then empty outlines), then **Bonus and action cards** in the same card shape and text size: bonus cards (+2 to +10, ×2) and a Second Chance stay until the round ends or the Second Chance is used; a Freeze or Flip Three shows only while its drawer picks a target, then leaves the hand (the engine keeps it in the line until the round's discard, so this is display only; the same rule applies to the cards on the table and in the round summary), with an empty slot saying where they go; then **Total score** and **This round** (just the points, in the chip's colour; "Bust" on a bust). On a short PC rail the section labels give way to "x/7 numbers" in the header. Each card shows its number once. Tap another player's cards and theirs replace yours, with "← My cards"; it switches back to yours when your turn starts.
 
 ### 14.2 Your turn
 
-A docked panel slides up at the bottom with **HIT** (yellow, the main action) and **STAY**, and the 30 s timer. It never covers the table, since deciding needs it (F15, a trial). Stay is disabled with no cards ("You need a card first"). Off your turn the panel is gone. PC keys: H = Hit, S = Stay.
+**HIT** (yellow, the main action) and **STAY** with the timer bar, at Sketch Battle's sizes: `xl` buttons in a centred block on PC, full width on a phone. On PC they sit at the bottom of the hand panel, so nothing moves when your turn starts; on a phone they dock at the bottom of the screen. Stay is disabled with no cards. PC keys: H = Hit, S = Stay.
 
 ### 14.3 Choosing a player
 
@@ -245,13 +248,14 @@ Then it plays out by itself: Freeze ices the token over; Flip Three sends three 
 
 `motion` (D65) only for cards moving between places; everything else with `tw-animate-css`. Reduced motion: fades only.
 
-- **Card draw:** the top card flies from the draw pile to the token's stack and turns face up, `REVEAL_MS` each
+- **Card draw (F17):** the card turns face up in the middle of the table at full size (about a fifth of the table across), with its caption ("Ben drew 7", "You drew 7") from the start, holds, then shrinks straight into its own place in the drawer's fan, which the fan keeps empty for it from the start, so nothing lands on top and then shifts; `REVEAL_MS` in all (turn about 0.6 s as the card lifts off the felt, hold about 1.25 s, fly about 0.6 s; owner found 1.4 s rushed), `FLIP_THREE_REVEAL_MS` for each of a Flip Three's three. The fan, the hand panel, the round score and the numbers count change when it lands. The middle's status text gives way while a card is there. Nobody's buttons are live until it has landed ("Revealing the card…"). Reduced motion: the card fades in and out in the middle
+- **Freeze or Flip Three:** revealed the same way, then waits face up in the middle ("Pick a player" / "Esha is picking") until its drawer picks; then it flies to the target. A round banner gives way to it
 - **The deal:** one card to each seat in order, starting after the dealer
-- **Bust:** the duplicate pair flashes red, the token dims
+- **Bust:** the revealed duplicate shakes inside a red ring ("Ben busts!"), then flies to their fan; the token shows the bust when it lands
 - **Freeze:** the token frosts over and shows "Banked 24"
-- **Second Chance save:** the shield and the duplicate fly to the discard pile; "Saved!"
+- **Second Chance save:** the revealed duplicate gets a teal ring ("Second Chance saves Ben") and flies to the discard pile
 - **Second Chance given:** the card flies from one token to the other
-- **Flip 7:** a full-width "FLIP 7! +15" banner, the token glows, the round ends
+- **Flip 7:** the 7th number is revealed in a gold ring ("Ben: Flip 7!"); no separate banner. **Round end:** until the round's last card lands, the table shows the round as it ended (each hand, the round chips, the totals before banking); the round summary opens a beat (600 ms) after it lands, and the summary marks the Flip 7. The middle's status text waits while any card is in the air, the deal included, so it never flickers card by card. **Game end (F18):** the deciding round ends the same way, then "Final round" with the winner for 6 s, then the results
 - **Your turn:** the panel slides up; Android phones vibrate once
 - **Round end:** cards sweep from every stack to the discard pile
 - **New round:** the D chip slides to the next token, then the "Round 4 · Meera deals" banner
@@ -262,7 +266,7 @@ A modal card over the table, as Sketch Battle's: one row per player, the Flip 7 
 
 ### 14.6 Results, away and spectators
 
-- **Results:** the platform's results (D51): standings by total with the winner on top, Flip 7s and busts per player, then Play again or Return to room.
+- **Results:** the platform's results (D51) only: standings by total with the winner on top, then Play again or Return to room. The game draws nothing under them (F16).
 - **Host's away options:** a small card for the host only: "Asha has been away 1 min" with Keep waiting, Play for them, Ban from game.
 - **Spectators:** the same table, no turn panel; the bottom reads "Spectating · you can join the next game". They can open any player's cards.
 - **Chat:** nothing is hidden, so the game sets `roomChatDuringPlay` (D63): spectators and players share room chat all game. Game chat stays for players.
@@ -277,7 +281,10 @@ Components come from `packages/ui` (shadcn/ui); card faces and tokens are our ow
 | `TURN_SECONDS` | 30 | Yes, 10–120 |
 | `AWAY_WAIT_SECONDS` | 60 | No |
 | `FORCE_NEXT_SECONDS` | 10 | No |
-| `REVEAL_MS` | 600 | No |
+| `REVEAL_MS` | 2400 | No |
+| `FLIP_THREE_REVEAL_MS` | 1600 | No |
+| `FINAL_SUMMARY_SECONDS` | 6 | No |
+| `DEAL_REVEAL_MS` | 300 | No |
 | `FLIP_7_COUNT` | 7 | No |
 | `FLIP_7_BONUS` | 15 | No |
 | `MIN_PLAYERS` / `MAX_PLAYERS` | 3 / 18 | No |
@@ -368,8 +375,9 @@ The turn panel, a token's score and pips, opening a player's cards, choosing a p
 
 ## 20. Implementation checklist
 
-- [ ] 0xx — `pnpm new-game bust-or-bank "Flip 7"`; deck, deal, turns, scoring and game end with the tests in section 17
-- [ ] 0xx — Actions: Freeze, Flip Three chains, Second Chance passing; timers, away and leaving
-- [ ] 0xx — Mockup of the round table on phone and PC (as Sketch Battle's 020)
-- [ ] 0xx — Screens: the table, tokens, cards panel, turn panel, choosing a player, card flights (`motion`, D65), round summary, results
-- [ ] 0xx — Play-test with 3, 8 and 18 test players; goes live by dropping `devOnly`
+Plan: `docs/plans/05-chat-and-quick-games.md`.
+
+- [x] 039 — Host-aware moves and card motion (platform)
+- [x] 040 — Engine: deck, deal, turns, actions, scoring, game end, timers, away and leaving, with the tests in section 17
+- [ ] 041 — Screens: the table, tokens, cards panel, turn panel, choosing a player, card flights, round summary, results
+- [x] Play-test with 3, 8 and 18 test players; goes live by dropping `devOnly` (D68)
