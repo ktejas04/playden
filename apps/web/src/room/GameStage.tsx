@@ -4,6 +4,7 @@ import { cn } from "@playden/ui/lib/utils";
 import { FlagIcon, TrophyIcon } from "lucide-react";
 import type { WebGame } from "../games";
 import { PlayerAvatar } from "../components/PlayerAvatar";
+import { usePlayerColorOf } from "../components/PlayerColors";
 import { Panel } from "../Shell";
 
 /** The running game's own screen, given this player's view (or the spectator view). */
@@ -13,20 +14,33 @@ export function GameStage({
   me,
   sendMove,
   serverNow,
+  isHost = false,
+  onBan,
 }: {
   game: WebGame;
   view: unknown;
   me: string;
   sendMove: (move: unknown) => void;
   serverNow: () => number;
+  isHost?: boolean;
+  onBan?: (playerId: string) => void;
 }) {
   const { View } = game;
+  const colorOf = usePlayerColorOf();
   if (view === null) return null;
   return (
-    // Room below the card, so the last thing in a game (a drawing, a list) never meets the
-    // bottom edge of a phone screen.
-    <Panel className="mt-4 mb-[max(2rem,env(safe-area-inset-bottom))]">
-      <View view={view} me={me} sendMove={sendMove} serverNow={serverNow} />
+    // Fills the height left (D67); room below the card, so the last thing in a game never
+    // meets the bottom edge of a phone screen. A game drawing nothing leaves no empty card.
+    <Panel className="mt-4 mb-[max(1rem,env(safe-area-inset-bottom))] flex flex-1 flex-col empty:hidden">
+      <View
+        view={view}
+        me={me}
+        sendMove={sendMove}
+        serverNow={serverNow}
+        isHost={isHost}
+        onBan={onBan}
+        colorOf={colorOf}
+      />
     </Panel>
   );
 }

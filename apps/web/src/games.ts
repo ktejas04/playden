@@ -4,6 +4,8 @@ import { tapRace } from "@playden/game-tap-race";
 import { TapRaceScreen, TapRaceSettings } from "@playden/game-tap-race/view";
 import { sketchBattle } from "@playden/game-sketch-battle";
 import { SketchBattleScreen, SketchBattleSettings } from "@playden/game-sketch-battle/view";
+import { bustOrBank } from "@playden/game-bust-or-bank";
+import { BustOrBankScreen, BustOrBankSettings } from "@playden/game-bust-or-bank/view";
 
 export interface WebGame {
   definition: AnyGame;
@@ -36,8 +38,9 @@ function webGame<S, M, V, C>(
  * apps/server/src/games.ts. Removing one: delete its folder and both lines.
  */
 export const GAMES: readonly WebGame[] = [
-  { ...webGame(sketchBattle, SketchBattleScreen, SketchBattleSettings), wide: true },
+  { ...webGame(bustOrBank, BustOrBankScreen, BustOrBankSettings), wide: true },
   webGame(tapRace, TapRaceScreen, TapRaceSettings),
+  { ...webGame(sketchBattle, SketchBattleScreen, SketchBattleSettings), wide: true },
 ];
 
 export function findWebGame(id: string): WebGame | undefined {

@@ -11,6 +11,12 @@ export interface GameViewProps<View, Move> {
   sendMove: (move: Move) => void;
   /** Server time now, in milliseconds, corrected for this device's clock. */
   serverNow: () => number;
+  /** Whether the viewer is the room's host, for games with host-only moves. */
+  isHost?: boolean;
+  /** Host only: asks to ban a player from this game, with the platform's own confirmation (D59). */
+  onBan?: (playerId: string) => void;
+  /** The room's colour slot (0–6) for a player, so a game's avatars match the room's (D34, D67). */
+  colorOf?: (playerId: string) => number;
 }
 
 /**
