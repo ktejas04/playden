@@ -123,7 +123,8 @@ Every agreed decision in one place. Sections below explain the details.
 | D66 | Product | **More quick games after Trio: Skull, Just One, Love Letter, Fake Artist, then No Thanks!** Same reasons as D62: turn-based or everyone-at-once, no voice or chat (clues and bids are structured moves, not messages), small state. Just One (3–12 online, co-op) and Fake Artist (5–10, reuses the Sketch Battle canvas) are picked because Trio, Skull and Love Letter stop at 6 and game nights have 8–12 people. No Thanks! is optional filler. Each gets a spec first and a neutral id (D64); word lists are our own (D17). Backups if game nights grow: 6 Nimmt!, Herd Mentality, Hues and Cues; Magical Athlete later (about 30 character powers to test). Order now: chat (038), Flip 7, Trio, game night 1, Skull, Just One, Love Letter, Fake Artist, No Thanks!, then voice, Codenames, Secret Hitler. Extends D62 | 2026-11-23 |
 | D67 | UI | **Games get the whole window.** While a game runs, its panel fills the height left under the room title block (kept as Sketch Battle has it), on every game; a board sized by height uses `useFitHeight` from `packages/ui`. A game's screen that draws nothing leaves no empty panel. `GameViewProps.colorOf(id)` hands games the room's colour slot per player so in-game avatars match the room's (D34). The role badge is hidden once a game is over. From Flip 7's play test; task 042 | 2026-11-26 |
 | D68 | Product | **Flip 7 goes live** (drops `devOnly`, as Tap Race in D54 and Sketch Battle in D60), after the owner's play tests of task 042: the Monte Carlo table, a drawn card revealed full size in the middle (F17), and the deciding round shown before the results (F18). Its room summary names the target score, not a fixed 200, as the host sets it | 2026-11-29 |
-| D69 | Voice | **Voice comes next, on Cloudflare RealtimeKit instead of the raw SFU.** D11 chose the raw SFU because RealtimeKit had no free tier; it is now free in beta, with a planned 10,000 participant-minutes a month free after (then $0.002/min), which covers weekly game nights (12 people × 3 h ≈ 2,200). The raw SFU knows only sessions and tracks, so we would write rooms, joins, leaves, reconnects and mute state ourselves; RealtimeKit's SDK gives rooms, mute, speaking indicators and roles (presets) out of the box, on the same Cloudflare SFU and TURN, so no infrastructure moves. If voice use passes the free allowance (about 30 people in voice several nights a week), switch the connection layer to the raw SFU (1,000 GB/month free). Voice goes before more games because Codenames, Secret Hitler and Wavelength are built with it and it is the biggest unknown left; game night 1 runs now on Sketch Battle and Flip 7 with a WhatsApp call. Order now: voice; then Trio, the D66 quick games (Skull, Vegas, Just One, Love Letter, Fake Artist) and the voice games (Codenames, Secret Hitler, Wavelength), picked by what game nights ask for. Vegas joins the quick games; No Thanks! moves to backups. Changes D11, D66 | 2026-11-30 |
+| D69 | Voice | **Price and voice channels changed by D70.** **Voice comes next, on Cloudflare RealtimeKit instead of the raw SFU.** D11 chose the raw SFU because RealtimeKit had no free tier; it is now free in beta, with a planned 10,000 participant-minutes a month free after (then $0.002/min), which covers weekly game nights (12 people × 3 h ≈ 2,200). The raw SFU knows only sessions and tracks, so we would write rooms, joins, leaves, reconnects and mute state ourselves; RealtimeKit's SDK gives rooms, mute, speaking indicators and roles (presets) out of the box, on the same Cloudflare SFU and TURN, so no infrastructure moves. If voice use passes the free allowance (about 30 people in voice several nights a week), switch the connection layer to the raw SFU (1,000 GB/month free). Voice goes before more games because Codenames, Secret Hitler and Wavelength are built with it and it is the biggest unknown left; game night 1 runs now on Sketch Battle and Flip 7 with a WhatsApp call. Order now: voice; then Trio, the D66 quick games (Skull, Vegas, Just One, Love Letter, Fake Artist) and the voice games (Codenames, Secret Hitler, Wavelength), picked by what game nights ask for. Vegas joins the quick games; No Thanks! moves to backups. Changes D11, D66 | 2026-11-30 |
+| D70 | Voice | **One opt-in voice call per room; games only mute; audio-only pricing.** *Price* (Cloudflare's pricing page, read 2026-12-11): RealtimeKit is billed now, not a free beta; every account gets 10,000 participant-minutes a month free, then $0.0005/min for audio-only participants ($0.002/min is the audio and video rate D69 quoted). Whether a participant is audio-only is set by their preset, so every PlayDen preset is audio-only. 7–8 people, 1 h, 3 nights a week ≈ 6,000 min/month, $0; 40,000 min/month ≈ $15. *Model*: a room has one RealtimeKit meeting. Nobody is connected until they tap "Join voice", and they stay connected across games until they tap "Leave"; nothing connects for players who never join. People use it to talk in the lobby, pick games and chat through no-voice games. There is no separate game voice channel: while a game runs, the game decides per phase who may speak (`voice` in the contract, like `chat` in D63), and spectators may not speak while a game runs, as with room chat (D63). *Muting* (API reference, read 2026-12-11): the server can mute players (`active-session/mute`, `mute-all`), but a muted player can unmute themselves if their preset lets them produce audio (`allow_unmute` is ignored). So a game mute is a server mute plus the unmute button disabled in PlayDen until the phase ends, which is enough for a private group. A hard block is a listen-only preset (`can_produce: NOT_ALLOWED`), given when joining, so it needs a rejoin; used only if soft mutes are abused. Whether a preset change applies to someone already connected is not documented; the voice task checks it on a phone. A second meeting is needed only for groups that must not hear each other (team-private channels, Mafia's night channel, spectators talking during a game); none is planned. Replaces the two voice levels (room and game channel) planned alongside D63. Changes D69 | 2026-12-11 |
 
 ## Scope: v1 vs later
 
@@ -143,7 +144,7 @@ v1 is one game, room codes and Google sign-in with approval: enough to run a rea
 | Trio, Flip 7 | v2 | Turn-based card games, no voice; before Codenames (D62) |
 | Codenames | v2 | Built with voice (D69) |
 | Secret Hitler | v2 | Needs voice |
-| Voice chat | v2, next (D69) | Cloudflare RealtimeKit, phase-based muting; same two levels as text chat (D63) |
+| Voice chat | v2, next (D69, D70) | Cloudflare RealtimeKit; one opt-in call per room, games mute by phase (D70) |
 | Learn controls tour | v2 | Per game, phone and PC |
 | Rules card + hints toggle | v2 | Per game |
 | Capacity caps + kill switch | v2 | Admin page grows these |
@@ -201,7 +202,7 @@ Players load the site and open one WebSocket, all from one Worker address; the W
 | Web app | Screens, input, drawing canvas, countdown display | Decide anything about the game |
 | API worker | Serving the site, Google login, sessions, room routing | Hold game state |
 | Lobby object | Room codes, live room list, caps | Run games |
-| Room object | One room's players, state, timers, chat channels, voice rules | Contain game rules |
+| Room object | One room's players, state, timers, chat channels, who may speak (from the game's voice rules) | Contain game rules |
 | Game modules | Rules, scoring, what each player may see | Network, storage, clocks |
 | Database | Users, approvals, login sessions; the record of rooms, games and who played (D58) | Live game state (that lives in each room's own storage) |
 | Voice relay (v2) | Forwarding audio | Decide who may speak |
@@ -217,7 +218,7 @@ One TypeScript monorepo, all deployed to Cloudflare. TypeScript end to end means
 | Hosting + realtime server | One Cloudflare Worker with static assets + Durable Objects | Site, API and sockets on one origin; one object per room; WebSockets with hibernation |
 | Database | Cloudflare D1 (SQLite) + Drizzle ORM | Users, approvals, login sessions, and the record of rooms and games (D58). One schema file drives types and migrations |
 | Auth | Google OAuth (free) via a small OAuth library + our own session cookie | No auth service to pay for or depend on |
-| Voice (v2) | Cloudflare RealtimeKit (D69) | Rooms, mute and speaking indicators built in; free in beta, planned 10,000 participant-min/month free |
+| Voice (v2) | Cloudflare RealtimeKit (D69) | Rooms, mute and speaking indicators built in; 10,000 participant-min/month free, then $0.0005/min audio-only (D70) |
 | Package manager | pnpm workspaces | Monorepo with shared packages |
 | Tests | Vitest | Game engines are pure functions, easy to test |
 | CI/CD | GitHub Actions | Run tests and deploy on every push to main |
@@ -384,27 +385,38 @@ When a cap is hit, the player sees "Server's full" with a queue position instead
 
 Cloudflare's free plan fails requests instead of billing when its limits are exceeded, so a leak can't produce a surprise bill.
 
-## Voice chat (v2, next: D69)
+## Voice chat (v2, next: D69, D70)
 
 **How it works.** Browsers send live audio with WebRTC. Peer-to-peer (every phone sends to every other) breaks down past about 6 people on mobile data, so voice goes through an SFU (selective forwarding unit): each phone uploads one stream and the SFU forwards it to the others, and can choose who hears whom. TURN relays audio when a network blocks direct connections (common on mobile data). Before audio flows, browsers and the SFU exchange setup messages (signalling).
 
-**Cloudflare RealtimeKit (D69).** RealtimeKit runs on Cloudflare's SFU and TURN and gives us rooms, joining and leaving, reconnects, mute, speaking indicators and roles (presets: who may speak, who may mute others) through its SDK. The Worker creates a RealtimeKit meeting per voice channel and hands each person a token; browsers connect to RealtimeKit directly. We write only the PlayDen side: which channel each person joins, the speaking rules, and the controls. The raw SFU (D11) stays the fallback if usage passes the free allowance: it knows only sessions and tracks, so we would write rooms and connection handling ourselves, with the Room object doing the signalling.
+**Cloudflare RealtimeKit (D69).** RealtimeKit runs on Cloudflare's SFU and TURN and gives us rooms, joining and leaving, reconnects, mute, speaking indicators and roles (presets: who may speak, who may mute others) through its SDK. The Worker creates one RealtimeKit meeting per room and hands each person who joins voice a token; browsers connect to RealtimeKit directly. We write only the PlayDen side: who may speak in each phase, and the controls. The raw SFU (D11) stays the fallback if usage gets expensive: it knows only sessions and tracks, so we would write rooms and connection handling ourselves, with the Room object doing the signalling.
 
-**Budget.** Billed per participant-minute (one person in voice for one minute). Free in beta; planned 10,000 a month free after, then $0.002/min. A 12-player, 3-hour night is about 2,200; weekly game nights fit. About 40,000 a month (30 people in voice several nights a week) would be ~$60/month, the point to move to the raw SFU (1,000 GB/month free; one audio stream is roughly 15 MB/hour). Check usage on the Cloudflare dashboard after the first voice nights.
+**One opt-in call per room (D70).** Nobody is connected until they tap "Join voice"; they stay connected across games until they tap "Leave". People use it to talk in the lobby, pick the next game and chat through games. There is no separate game voice channel: the running game only mutes people.
 
-**Enforcing mute.** RealtimeKit presets can stop a participant producing audio and let a host mute others. Whether the server can change who may speak mid-meeting is checked in the voice task; if not, the app enforces the game's rules on each phone, which is enough for a private group. The raw SFU would let the Room object enforce them on the server.
+| Situation | Who may speak |
+| --- | --- |
+| Lobby, between games | Everyone in voice |
+| A game where talk doesn't matter (Flip 7, Trio, Skull, …) | Every seated player in voice; spectators may not speak while a game runs (as room chat, D63) |
+| A game where talk gives the answer away (Sketch Battle, Just One) | Nobody while a round or clue phase is live |
+| A game built on voice (Codenames, Secret Hitler, Wavelength) | Seated players, minus whoever the phase mutes |
+| Game ends | Everyone in voice again; nobody reconnects |
+
+**Speaking rules, set by the game per phase** (`voice` in the contract, like `chat`)
+
+- Codenames: spymasters muted while their team is guessing.
+- Secret Hitler: executed players muted for the rest of the game; President and Chancellor muted during the policy step.
+- Wavelength: the psychic muted while their team places the dial.
+- Sketch Battle: everyone muted while a round is live. Just One: everyone muted during clue writing and comparing.
+
+**Enforcing mute (D70).** The server mutes players through RealtimeKit's API (`active-session/mute`, `mute-all`), and PlayDen disables the unmute button until the phase ends. RealtimeKit lets a muted player unmute themselves if their preset allows producing audio, so this is a soft mute, enough for a private group. A hard block is a listen-only preset (`can_produce: NOT_ALLOWED`), given when joining, so applying it means a quick rejoin; used only if soft mutes are abused. The voice task checks on a phone whether a preset change reaches someone already connected.
+
+**When a second meeting is needed.** Only when one group must not hear another: team-private channels, Mafia's night channel, or spectators talking among themselves during a game. None is planned; spectators use room text chat.
+
+**Budget (D70).** Billed per participant-minute (one person connected for one minute; assume muted and listening people count). Every account gets 10,000 a month free, then $0.0005/min for audio-only participants, so every preset is audio-only. 7–8 people, 1 h, 3 nights a week is about 6,000 a month, $0; 8 people for 2 h, 3 nights a week is about 12,500, about $1.25; 40,000 a month is about $15. Move to the raw SFU (1,000 GB/month free) only if the bill passes about $15–20 a month. Check usage on the Cloudflare dashboard after the first voice nights.
 
 **Phones.** Every provider has the same quirks to test: iOS Safari only plays audio after a tap, Bluetooth earbuds switch audio routes, and switching apps or networks drops the connection. Test on Android and iPhone, on Wi-Fi and mobile data.
 
-**Speaking rules, set by the game per phase**
-
-- Secret Hitler: executed players are muted for the rest of the game.
-- Codenames (later): spymasters muted while their team is guessing.
-- Mafia (later): everyone muted at night except the mafia's own channel.
-
-**Two levels, as text chat (D63).** A room voice channel for everyone, and a game voice channel for seated players while a game runs; the game's per-phase rules decide who may speak.
-
-**Player controls:** mute/unmute, push-to-talk option, per-player volume, a speaking indicator on each seat. Voice is off by default in non-voice games.
+**Player controls:** Join voice / Leave, mute/unmute, push-to-talk option, per-player volume, a speaking indicator on each seat.
 
 ## Mobile UX, learn controls and learn mode
 
@@ -550,7 +562,7 @@ v1 costs ₹0. The limits to watch are Durable Object rows written and running t
 | Durable Object rows written | 100,000/day | Every storage `put()` and every alarm booking |
 | Durable Object rows read | 5,000,000/day | Storage reads; a room reads mainly when it wakes |
 | Durable Object storage | 5 GB total | Tiny for us |
-| RealtimeKit | Free in beta; planned 10,000 participant-min/month | Voice (D69) |
+| RealtimeKit | 10,000 participant-min/month, then $0.0005/min audio-only | Voice (D69, D70) |
 | Realtime SFU + TURN | 1,000 GB/month | Voice, only if we move to the raw SFU |
 
 Over a free limit, Cloudflare fails the request instead of charging; limits reset daily at 00:00 UTC (05:30 IST).
@@ -577,7 +589,7 @@ Normal and big nights fit easily. The peak target would need the paid plan (~$5/
 | Item | When | Rough cost |
 | --- | --- | --- |
 | Cloudflare Workers paid plan | Regular game nights exceed free limits | ~$5/month |
-| Voice beyond RealtimeKit's free minutes | About 30+ people in voice several nights a week | $0.002/min over (~$60/month at 40,000 min), or move to the raw SFU (free to 1,000 GB) |
+| Voice beyond RealtimeKit's free minutes | Past 10,000 participant-min/month (e.g. 8 people in voice 2 h, 3 nights a week) | $0.0005/min over (~$15/month at 40,000 min); move to the raw SFU (free to 1,000 GB) if it passes ~$15–20/month |
 | Domain | Optional, once the site sticks | ~₹500–1,200/year |
 | Error tracking, uptime | Optional | Free tiers exist |
 
@@ -589,20 +601,20 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 
 | Game | Version | Players | Voice | Spec doc |
 | --- | --- | --- | --- | --- |
-| Sketch Battle | v1 | 4–16, two teams | No | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
-| Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | No | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
-| Trio | v2, after Flip 7 (D62) | 3–6 | No | To write |
-| Skull | v2, after Trio (D66) | 3–6 | No | To write |
-| Just One | v2, after Skull (D66) | 3–12, co-op | No | To write |
-| Love Letter | v2, after Just One (D66) | 2–6 | No | To write |
-| Fake Artist | v2, after Love Letter (D66) | 5–10 | No | To write |
-| Vegas | v2, after Skull (D69) | 2–5 | No | To write |
-| No Thanks! | Backup (D69) | 3–7 | No | To write |
-| Codenames | v2, after voice (D69) | 4–16, two teams | Yes | To write |
-| Secret Hitler | v2, after voice (D69) | 5–10 | Yes | To write |
-| Wavelength | v2, after voice (D69) | 2–12 | Yes | To write |
+| Sketch Battle | v1 | 4–16, two teams | Muted in rounds | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
+| Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | Room call | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
+| Trio | v2, after Flip 7 (D62) | 3–6 | Room call | To write |
+| Skull | v2, after Trio (D66) | 3–6 | Room call | To write |
+| Just One | v2, after Skull (D66) | 3–12, co-op | Muted during clues | To write |
+| Love Letter | v2, after Just One (D66) | 2–6 | Room call | To write |
+| Fake Artist | v2, after Love Letter (D66) | 5–10 | Room call | To write |
+| Vegas | v2, after Skull (D69) | 2–5 | Room call | To write |
+| No Thanks! | Backup (D69) | 3–7 | Room call | To write |
+| Codenames | v2, after voice (D69) | 4–16, two teams | Built on it | To write |
+| Secret Hitler | v2, after voice (D69) | 5–10 | Built on it | To write |
+| Wavelength | v2, after voice (D69) | 2–12 | Built on it | To write |
 
-Each game's rules, settings and decisions are in its spec (D57). Sketch Battle's mechanics copy drawbattle.io; its name, look and words are ours (D17).
+Voice (D70): *Room call* means the room's voice call carries on as normal; *Muted in rounds* / *Muted during clues* means the game mutes everyone in those phases; *Built on it* means the game is designed around talking, with its own mute rules. Each game's rules, settings and decisions are in its spec (D57). Sketch Battle's mechanics copy drawbattle.io; its name, look and words are ours (D17).
 
 ## Agent playbook
 
@@ -655,7 +667,7 @@ Work happens in focused sessions, one doc or one build step per session, so each
 4. **Sketch Battle v1:** plan `docs/plans/04-sketch-battle.md`. Platform tasks first (019b live moves and lean saves, D55; 019c presence, D56), then five game phases (D43), each playable on its own: core round, full match, showdown, settings, polish. Engine + tests from the spec first in each, then the UI. The step-by-step checklist is at the end of the spec.
 5. **Chat and quick games (D62, D63):** room and game chat (038) and Flip 7 (done).
 6. **Game night 1:** Tap Race, Sketch Battle and Flip 7 with 8–12 people, on a WhatsApp call; collect feedback; tune `config.ts`.
-7. **Voice (D69):** RealtimeKit, room and game voice channels, player controls, phone testing; plan first.
+7. **Voice (D69, D70):** RealtimeKit, one opt-in voice call per room with game mute rules, player controls, phone testing; plan first.
 8. **More games (D66, D69):** Trio, Skull, Vegas, Just One, Love Letter, Fake Artist, and the voice games Codenames, Secret Hitler and Wavelength, picked by what game nights ask for; each spec first.
 9. **v2 extras:** learn controls tour, admin caps + kill switch.
 10. **v3:** stats and leaderboards.
