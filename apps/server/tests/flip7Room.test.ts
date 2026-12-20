@@ -70,10 +70,14 @@ describe("Flip 7 in a room", () => {
   it("deals everyone a card and takes the turn player's Hit", async () => {
     const { people } = await playing("f7-hit");
     // The deal is paced card by card (spec 13), so round 1 can start before it finishes,
-    // and the whole test can outlast the default 5 s.
-    const dealt = () =>
-      people[0]?.view?.seats.every((seat) => seat.line.length >= 1 || seat.status !== "active") ??
-      false;
+    // and the whole test can outlast the default 5 s. A dealt action card (Freeze, Flip Three)
+    // pauses the deal until its player picks a target, so an open choice counts as dealt too.
+    const dealt = () => {
+      const view = people[0]?.view;
+      if (!view) return false;
+      if (view.pending) return true;
+      return view.seats.every((seat) => seat.line.length >= 1 || seat.status !== "active");
+    };
     await until(dealt, "everyone dealt a card", 15_000);
     const view = people[0]?.view;
     const turnId = view?.turn ?? view?.pending?.by;
