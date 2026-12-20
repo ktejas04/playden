@@ -2,7 +2,7 @@
 Phase: 7 (Voice)
 Depends on: 038
 Touches: packages/engine/src/GameDefinition.ts, packages/protocol/src/{messages,api}.ts, apps/server/src/{env,config}.ts, apps/server/src/auth/{devLogin,routes}.ts, apps/server/src/room/{Room,voice}.ts, apps/server/tests/{devLogin,voice,roomVoice}.test.ts, apps/web/vite.config.ts, apps/web/package.json, apps/web/src/{api,main}.ts(x), apps/web/src/room/useRoomSocket.ts, apps/web/src/room/voice/* (new), apps/web/tests/voiceRules.test.ts, apps/web/src/room/GameScreen.tsx, apps/web/src/screens/Room.tsx, README.md, docs/PROJECT.md
-Spec: docs/design/voice.md; PROJECT.md Voice chat, D69, D70, D71, D72, D73, D74
+Spec: docs/design/voice.md; PROJECT.md Voice chat, D69, D70, D71, D72, D73, D74, D75
 
 Room-level voice, and no-voice games taking their players out of it (`voice` in the contract, D72). Per-phase mute rules, host mute and remove from voice come with Codenames.
 
@@ -21,6 +21,7 @@ Room-level voice, and no-voice games taking their players out of it (`voice` in 
 7. Speaking lights come from measuring each unmuted person's loudness (`SPEAKING_LEVEL`, `SPEAKING_HOLD_MS` in `voiceRules.ts`), several at once; the SDK's `activeSpeaker` names only the loudest, and only when that changes.
 8. Mute shows at once but the mic keeps sending for `MUTE_TAIL_MS` (800 ms): a phone's voice reaches others ~0.8 s late, so muting at once lost the last words.
 9. Idle for `IDLE_LEAVE_MS` (10 minutes) — alone in the call, or muted with the page hidden — the device leaves voice with a notice (`idleInVoice`, D74).
+10. A person's last room connection dropping kicks them from the call, and a join kicks their leftover connections before the fresh token (`RealtimeKit.kick`); browsers count each person once (`peopleInCall`) and a kicked device rejoins on its own (D75).
 
 ## Tunnel testing (D71)
 1. `cloudflared tunnel --url http://localhost:5173` gives an https link; Vite allows `*.trycloudflare.com`.

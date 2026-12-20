@@ -5,6 +5,7 @@ import {
   SPEAKING_LEVEL,
   audioLevel,
   idleInVoice,
+  peopleInCall,
   speakingNow,
   stepsOutOfVoice,
 } from "../src/room/voice/voiceRules";
@@ -95,5 +96,30 @@ describe("idleInVoice", () => {
   it("is not idle when someone else is there and this page is in view or talking", () => {
     expect(idleInVoice({ people: 2, hidden: false, muted: true })).toBe(false);
     expect(idleInVoice({ people: 2, hidden: true, muted: false })).toBe(false);
+  });
+});
+
+describe("peopleInCall", () => {
+  const me = { personId: "a", muted: true };
+
+  it("lists each person once, however many connections they have (D75)", () => {
+    const others = [
+      { personId: "b", muted: true },
+      { personId: "b", muted: false },
+      { personId: "c", muted: true },
+    ];
+    expect(peopleInCall(me, others)).toEqual([
+      { id: "a", muted: true },
+      { id: "b", muted: false },
+      { id: "c", muted: true },
+    ]);
+  });
+
+  it("doesn't list this device's own leftover connection as someone else", () => {
+    expect(peopleInCall(me, [{ personId: "a", muted: false }])).toEqual([{ id: "a", muted: true }]);
+  });
+
+  it("skips connections without a PlayDen id", () => {
+    expect(peopleInCall(me, [{ personId: "", muted: false }])).toEqual([{ id: "a", muted: true }]);
   });
 });

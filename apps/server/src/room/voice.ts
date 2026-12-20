@@ -57,6 +57,20 @@ export class RealtimeKit {
     return { participantId: data.id, token: data.token };
   }
 
+  /**
+   * Removes every live connection of this participant from the call; nothing happens if no call
+   * is live. Clears a killed app's leftover connection, which RealtimeKit keeps (and bills) until it
+   * times out (D75).
+   */
+  async kick(meetingId: string, participantId: string): Promise<void> {
+    await this.request(
+      "POST",
+      `/meetings/${meetingId}/active-session/kick`,
+      { participant_ids: [participantId] },
+      { allowNotFound: true },
+    );
+  }
+
   /** Nobody can join it again; its room has closed (D72). */
   async deactivateMeeting(meetingId: string): Promise<void> {
     await this.request("PATCH", `/meetings/${meetingId}`, { status: "INACTIVE" });

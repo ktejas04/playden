@@ -331,7 +331,8 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Hands this person a token for the room's voice call, creating the RealtimeKit meeting on
-   * first use. Someone who joined before keeps their participant and gets a fresh token.
+   * first use. Someone who joined before keeps their participant and gets a fresh token, after
+   * their leftover connections are kicked (D75).
    */
   private async joinVoice(ws: WebSocket): Promise<void> {
     const info = await this.info();
@@ -350,6 +351,7 @@ export class Room extends DurableObject<Env> {
         await this.ctx.storage.put(VOICE_KEY, voice);
       }
       const known = voice.participants[userId];
+      if (known) await this.kickQuietly(kit, voice.meetingId, known);
       let token = known ? await kit.refreshToken(voice.meetingId, known) : null;
       if (!token) {
         const added = await kit.addParticipant(voice.meetingId, {
@@ -368,6 +370,29 @@ export class Room extends DurableObject<Env> {
     } catch (error) {
       console.error("Voice join failed", error);
       this.send(ws, { type: "voice.failed", reason: "Voice couldn't start. Try again" });
+    }
+  }
+
+  /** Takes someone with no connection left out of the voice call (D75), in turn with joins. */
+  private leaveVoice(userId: string): Promise<void> {
+    const credentials = voiceCredentials(this.env);
+    if (!credentials) return Promise.resolve();
+    const kick = this.voiceQueue.then(async () => {
+      const voice = await this.ctx.storage.get<RoomVoice>(VOICE_KEY);
+      const known = voice?.participants[userId];
+      if (voice && known)
+        await this.kickQuietly(new RealtimeKit(credentials), voice.meetingId, known);
+    });
+    this.voiceQueue = kick;
+    return kick;
+  }
+
+  /** A failed kick only leaves a stale connection until RealtimeKit times it out. */
+  private async kickQuietly(kit: RealtimeKit, meetingId: string, participantId: string) {
+    try {
+      await kit.kick(meetingId, participantId);
+    } catch (error) {
+      console.error("Couldn't kick a voice connection", error);
     }
   }
 
@@ -455,6 +480,7 @@ export class Room extends DurableObject<Env> {
     if (!info) return;
     const { userId } = attachmentOf(ws);
     const stillHere = this.openSockets().some((s) => attachmentOf(s).userId === userId);
+    if (!stillHere) await this.leaveVoice(userId);
     if (!onPurpose && !stillHere) {
       const members = memberAway(await this.members(), userId, Date.now());
       await this.saveMembers(members);

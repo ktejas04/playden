@@ -50,6 +50,8 @@ export function useVoice(
   const [people, setPeople] = useState<VoicePerson[]>([]);
   const [speaking, setSpeaking] = useState<ReadonlySet<string>>(nobody);
   const [needsTap, setNeedsTap] = useState(false);
+  /** Bumped when the room kicks this device, so the auto-join below runs again. */
+  const [rejoins, setRejoins] = useState(0);
   const connection = useRef<VoiceConnection | null>(null);
   const phaseRef = useRef<VoicePhase>("off");
   const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -96,7 +98,7 @@ export function useVoice(
   useEffect(() => {
     if (!available || optedOut) disconnect();
     else if (live) connect();
-  }, [available, optedOut, live, connect, disconnect]);
+  }, [available, optedOut, live, rejoins, connect, disconnect]);
 
   const join = useCallback(() => setOptedOut(false), []);
   const leave = useCallback(() => setOptedOut(true), []);
@@ -113,6 +115,11 @@ export function useVoice(
         people: setPeople,
         speaking: setSpeaking,
         needsTap: () => setNeedsTap(true),
+        kicked: () => {
+          connection.current = null;
+          moveTo("off");
+          setRejoins((n) => n + 1);
+        },
         ended: () => {
           connection.current = null;
           fail("You were disconnected from voice. Tap Join voice to reconnect.");

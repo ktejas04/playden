@@ -90,6 +90,17 @@ describe("RealtimeKit API", () => {
     ]);
   });
 
+  it("kicks every connection of a participant, and takes no live call as done", async () => {
+    const { kit, calls } = fakeKit(
+      ok({ action: "kick", participants: [{ id: "p1" }] }),
+      new Response(null, { status: 404 }),
+    );
+    await kit.kick("m1", "p1");
+    expect(calls[0]?.url).toBe(`${BASE}/meetings/m1/active-session/kick`);
+    expect(calls[0]?.body).toEqual({ participant_ids: ["p1"] });
+    await expect(kit.kick("m1", "p1")).resolves.toBeUndefined();
+  });
+
   it("fails on an error answer or an unexpected shape", async () => {
     const { kit } = fakeKit(new Response("no", { status: 401 }), ok({ nothing: true }));
     await expect(kit.createMeeting("x")).rejects.toBeInstanceOf(RealtimeKitError);

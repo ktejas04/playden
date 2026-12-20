@@ -54,3 +54,25 @@ export const IDLE_LEAVE_MS = 10 * 60_000;
 export function idleInVoice(state: { people: number; hidden: boolean; muted: boolean }): boolean {
   return state.people <= 1 || (state.hidden && state.muted);
 }
+
+/** One connection in the call: a person may have several while a killed app's one lingers. */
+export interface CallConnection {
+  personId: string;
+  muted: boolean;
+}
+
+/**
+ * Everyone in the call, each once (D75): this device first, then others in order of arrival,
+ * unmuted if any of their connections is. Leftovers of this device's own person are left out.
+ */
+export function peopleInCall(
+  self: CallConnection,
+  others: CallConnection[],
+): { id: string; muted: boolean }[] {
+  const people = new Map<string, boolean>([[self.personId, self.muted]]);
+  for (const { personId, muted } of others) {
+    if (!personId || personId === self.personId) continue;
+    people.set(personId, (people.get(personId) ?? true) && muted);
+  }
+  return [...people].map(([id, muted]) => ({ id, muted }));
+}

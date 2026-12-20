@@ -20,6 +20,7 @@ function stubRealtimeKit() {
     paths.push(init?.method === "PATCH" ? `PATCH ${path}` : path);
     if (init?.method === "PATCH") return Response.json({ data: { id: "meeting-1" } });
     if (path === "/meetings") return Response.json({ data: { id: "meeting-1" } }, { status: 201 });
+    if (path.endsWith("/active-session/kick")) return Response.json({ data: { action: "kick" } });
     if (path.endsWith("/token")) return Response.json({ data: { token: `fresh-${++tokens}` } });
     participants += 1;
     return Response.json(
@@ -66,7 +67,26 @@ describe("room voice (D70)", () => {
     const second = await connect(code, asha.cookie);
     second.send({ type: "voice.join" });
     expect(await second.next(isVoice)).toEqual({ type: "voice.token", token: "fresh-1" });
-    expect(paths.at(-1)).toBe("/meetings/meeting-1/participants/participant-1/token");
+    // Leftover connections (a killed app's ghost) are kicked before the new token.
+    expect(paths.slice(-2)).toEqual([
+      "/meetings/meeting-1/active-session/kick",
+      "/meetings/meeting-1/participants/participant-1/token",
+    ]);
+  });
+
+  it("takes someone out of the call when their connection drops (D75)", async () => {
+    const paths = stubRealtimeKit();
+    const asha = await member("voice-away", "Asha");
+    const ben = await member("voice-away-ben", "Ben");
+    const code = await createRoom(asha.cookie);
+    const a = await connect(code, asha.cookie);
+    const b = await connect(code, ben.cookie);
+    b.send({ type: "voice.join" });
+    await b.next(isVoice);
+    b.ws.close(1001);
+    await settle();
+    expect(paths.at(-1)).toBe("/meetings/meeting-1/active-session/kick");
+    a.ws.close(1000);
   });
 
   it("marks the meeting inactive when the room closes (D72)", async () => {

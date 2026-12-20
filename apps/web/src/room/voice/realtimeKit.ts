@@ -1,6 +1,7 @@
 import type RealtimeKitClient from "@cloudflare/realtimekit";
 import {
   MUTE_TAIL_MS,
+  peopleInCall,
   SPEAKING_CHECK_MS,
   SPEAKING_LEVEL,
   audioLevel,
@@ -25,8 +26,10 @@ export interface VoiceEvents {
   speaking: (personIds: ReadonlySet<string>) => void;
   /** The browser blocked playing others' audio until the next tap (iPhone). */
   needsTap: () => void;
-  /** The call ended without this device leaving (kicked, dropped for good). */
+  /** The call ended without this device leaving (dropped for good). */
   ended: () => void;
+  /** The room took this device out of the call while its connection was down (D75); rejoin. */
+  kicked: () => void;
 }
 
 export interface VoiceConnection {
@@ -46,32 +49,38 @@ export function preloadVoice(): void {
 /** `muting`: Mute was tapped and the mic is sending its last words; shown muted already. */
 function peopleIn(meeting: Meeting, muting: boolean): VoicePerson[] {
   const self = {
-    id: meeting.self.customParticipantId,
+    personId: meeting.self.customParticipantId,
     muted: muting || !meeting.self.audioEnabled,
   };
   const others = meeting.participants.joined
     .toArray()
-    .map((p) => ({ id: p.customParticipantId ?? "", muted: !p.audioEnabled }))
-    .filter((p) => p.id !== "");
-  return [self, ...others];
+    .map((p) => ({ personId: p.customParticipantId ?? "", muted: !p.audioEnabled }));
+  return peopleInCall(self, others);
 }
 
 interface Meter {
+  personId: string;
   track: MediaStreamTrack;
   source: MediaStreamAudioSourceNode;
   analyser: AnalyserNode;
   samples: Float32Array<ArrayBuffer>;
 }
 
-/** Unmuted people's audio tracks, this device's mic included. */
-function liveTracks(meeting: Meeting, muting: boolean): Map<string, MediaStreamTrack> {
-  const tracks = new Map<string, MediaStreamTrack>();
+/**
+ * Unmuted audio tracks by track id, with whose they are (this device's mic included). A person
+ * can have several while a killed app's connection lingers (D75); any of them lights them.
+ */
+function liveTracks(
+  meeting: Meeting,
+  muting: boolean,
+): Map<string, { personId: string; track: MediaStreamTrack }> {
+  const tracks = new Map<string, { personId: string; track: MediaStreamTrack }>();
   const self = meeting.self;
   if (!muting && self.audioEnabled && self.audioTrack)
-    tracks.set(self.customParticipantId, self.audioTrack);
+    tracks.set(self.audioTrack.id, { personId: self.customParticipantId, track: self.audioTrack });
   for (const p of meeting.participants.joined.toArray()) {
     if (p.customParticipantId && p.audioEnabled && p.audioTrack)
-      tracks.set(p.customParticipantId, p.audioTrack);
+      tracks.set(p.audioTrack.id, { personId: p.customParticipantId, track: p.audioTrack });
   }
   return tracks;
 }
@@ -91,30 +100,30 @@ function watchSpeaking(
   const lastLoud = new Map<string, number>();
   let speaking = new Set<string>();
 
-  const drop = (id: string) => {
-    meters.get(id)?.source.disconnect();
-    meters.delete(id);
-    lastLoud.delete(id);
+  const drop = (trackId: string) => {
+    meters.get(trackId)?.source.disconnect();
+    meters.delete(trackId);
   };
 
   const check = () => {
     // Starts once the page has had a tap (autoplay rules); reads silence until then.
     if (context.state === "suspended") void context.resume().catch(() => undefined);
     const tracks = liveTracks(meeting, isMuting());
-    for (const id of meters.keys()) if (meters.get(id)?.track !== tracks.get(id)) drop(id);
+    for (const trackId of [...meters.keys()]) if (!tracks.has(trackId)) drop(trackId);
     const now = performance.now();
-    for (const [id, track] of tracks) {
-      let meter = meters.get(id);
+    for (const [trackId, { personId, track }] of tracks) {
+      let meter = meters.get(trackId);
       if (!meter) {
         const source = context.createMediaStreamSource(new MediaStream([track]));
         const analyser = context.createAnalyser();
         analyser.fftSize = 512;
         source.connect(analyser);
-        meter = { track, source, analyser, samples: new Float32Array(analyser.fftSize) };
-        meters.set(id, meter);
+        const samples = new Float32Array(analyser.fftSize);
+        meter = { personId, track, source, analyser, samples };
+        meters.set(trackId, meter);
       }
       meter.analyser.getFloatTimeDomainData(meter.samples);
-      if (audioLevel(meter.samples) >= SPEAKING_LEVEL) lastLoud.set(id, now);
+      if (audioLevel(meter.samples) >= SPEAKING_LEVEL) lastLoud.set(personId, now);
     }
     const next = speakingNow(lastLoud, now);
     if (next.size !== speaking.size || [...next].some((id) => !speaking.has(id))) {
@@ -213,11 +222,13 @@ export async function connectVoice(token: string, events: VoiceEvents): Promise<
   await meeting.join();
   update();
   const speaking = watchSpeaking(meeting, () => muteTimer !== undefined, events.speaking);
-  meeting.self.on("roomLeft", () => {
+  meeting.self.on("roomLeft", ({ state }) => {
     cancelMute();
     speaking.stop();
     others.stop();
-    if (!leaving) events.ended();
+    if (leaving) return;
+    if (state === "kicked") events.kicked();
+    else events.ended();
   });
   // Local dev only: the call, for checking its state from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { playdenVoice: meeting });
