@@ -24,7 +24,9 @@ function follow(player: Player): void {
 }
 
 async function until(check: () => boolean, what: string, ms = 6_000): Promise<void> {
-  for (let i = 0; i < ms / 10; i++) {
+  // By the clock, not by tries: on a busy CI machine each try takes longer than 10 ms.
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -72,7 +74,7 @@ describe("Flip 7 in a room", () => {
     const dealt = () =>
       people[0]?.view?.seats.every((seat) => seat.line.length >= 1 || seat.status !== "active") ??
       false;
-    await until(dealt, "everyone dealt a card");
+    await until(dealt, "everyone dealt a card", 15_000);
     const view = people[0]?.view;
     const turnId = view?.turn ?? view?.pending?.by;
     const mover = people.find((p) => p.id === turnId);

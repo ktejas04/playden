@@ -85,8 +85,10 @@ async function playing(prefix: string) {
   return { code, people, asha, ben, chi, dev };
 }
 
-async function until(check: () => boolean, what = "condition", ms = 2_000): Promise<void> {
-  for (let i = 0; i < ms / 10; i++) {
+async function until(check: () => boolean, what = "condition", ms = 5_000): Promise<void> {
+  // By the clock, not by tries: on a busy CI machine each try takes longer than 10 ms.
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }

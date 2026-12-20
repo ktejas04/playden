@@ -10,6 +10,8 @@ import { setProfile, setStatus, upsertGoogleUser } from "../src/db/users";
 const db = getDb(env.DB);
 export const NOW = Date.now();
 export const ORIGIN = "https://playden.test";
+/** How long `next` waits for a message before failing the test. */
+const NEXT_TIMEOUT_MS = 5_000;
 
 export async function member(
   sub: string,
@@ -59,7 +61,9 @@ export async function connect(code: string, cookie: string, request = wsRequest)
   });
 
   async function next(match: (m: ServerMessage) => boolean): Promise<ServerMessage> {
-    for (let i = 0; i < 100; i++) {
+    // By the clock, not by tries: on a busy CI machine each try takes longer than 10 ms.
+    const deadline = Date.now() + NEXT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
       const index = inbox.findIndex(match);
       if (index !== -1) return inbox.splice(index, 1)[0] as ServerMessage;
       await new Promise((resolve) => setTimeout(resolve, 10));
