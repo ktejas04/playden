@@ -89,7 +89,8 @@ describe("the record of rooms and games in D1", () => {
     a.send({ type: "game.start" });
     await b.next(phaseIs("playing"));
     for (let i = 0; i < 5; i++) b.send({ type: "move", move: { type: "tap" } });
-    await a.next(phaseIs("results"));
+    const results = await a.next(phaseIs("results"));
+    const finishedSession = results.type === "game.status" ? results.session?.id : undefined;
     await roomStub(code).recordsSettled();
 
     const [finished] = await gameRows(room.id);
@@ -114,7 +115,10 @@ describe("the record of rooms and games in D1", () => {
     ]);
 
     a.send({ type: "game.playAgain" });
-    await b.next(phaseIs("setup"));
+    // The next game's setup, not an earlier setup message still in Ben's inbox.
+    await b.next(
+      (m) => phaseIs("setup")(m) && m.type === "game.status" && m.session?.id !== finishedSession,
+    );
     await roomStub(code).recordsSettled();
     const both = await gameRows(room.id);
     expect(both.map((g) => [g.status, g.isActive])).toEqual([
