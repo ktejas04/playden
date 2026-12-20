@@ -21,7 +21,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
     return (
       <div className="flex flex-col gap-2">
         <Button
-          variant="outline"
+          variant={voice.phase === "joining" ? "outline" : "default"}
           size="lg"
           className="w-full"
           disabled={voice.phase === "joining" || !voice.available}
@@ -41,7 +41,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <Button
-          variant={voice.muted ? "outline" : "default"}
+          variant={voice.muted ? "default" : "outline"}
           size="lg"
           className="flex-1"
           aria-pressed={!voice.muted}
@@ -50,7 +50,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
           {voice.muted ? <MicOffIcon className="size-5" /> : <MicIcon className="size-5" />}
           {voice.muted ? "Unmute" : "Mute"}
         </Button>
-        <Button variant="outline" size="lg" onClick={voice.leave}>
+        <Button variant="destructive" size="lg" onClick={voice.leave}>
           <PhoneOffIcon className="size-5" /> Leave voice
         </Button>
       </div>
@@ -76,7 +76,7 @@ export function VoiceButton({ voice }: { voice: Voice }) {
   if (voice.phase !== "on") {
     return (
       <Button
-        variant="outline"
+        variant={voice.phase === "joining" ? "outline" : "default"}
         size="icon"
         aria-label="Join voice"
         disabled={voice.phase === "joining"}
@@ -100,7 +100,7 @@ export function VoiceButton({ voice }: { voice: Voice }) {
   }
   return (
     <Button
-      variant={voice.muted ? "outline" : "default"}
+      variant={voice.muted ? "default" : "outline"}
       size="icon"
       aria-label={voice.muted ? "Unmute" : "Mute"}
       aria-pressed={!voice.muted}
