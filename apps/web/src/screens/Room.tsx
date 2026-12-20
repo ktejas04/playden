@@ -2,6 +2,7 @@ import {
   type Me,
   type RoomPlayer,
   type SessionRole,
+  type VoiceAnswer,
   canRemovePlayer,
   inRunningGame,
   roleIn,
@@ -35,7 +36,7 @@ import {
   Share2Icon,
   UserMinusIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { HostBadge } from "../components/HostBadge";
 import { PlayerAvatar } from "../components/PlayerAvatar";
 import { PlayerColorsProvider } from "../components/PlayerColors";
@@ -49,6 +50,9 @@ import { setupPrompt } from "../room/setupPrompt";
 import { forgetCreatedHere, wasCreatedHere } from "../room/earlySocket";
 import { orderPlayers } from "../room/orderPlayers";
 import { type ConnectionStatus, type RoomNotice, useRoomSocket } from "../room/useRoomSocket";
+import { VoiceBar, VoiceButton, VoiceMark } from "../room/voice/VoiceControls";
+import { useVoice } from "../room/voice/useVoice";
+import { stepsOutOfVoice } from "../room/voice/voiceRules";
 import { navigate } from "../router";
 import { BottomBar, Centered, Panel } from "../Shell";
 
@@ -184,12 +188,15 @@ function PlayerRow({
   me,
   hostId,
   role,
+  voiceMark,
   onRemove,
 }: {
   player: RoomPlayer;
   me: Me;
   hostId: string | null;
   role: SessionRole;
+  /** Shown while they're in the room's voice call. */
+  voiceMark: ReactNode;
   onRemove?: () => void;
 }) {
   const isMe = player.id === me.id;
@@ -206,6 +213,7 @@ function PlayerRow({
           {player.name}
         </span>
       </span>
+      {voiceMark}
       {!player.connected && (
         <Badge variant="outline" className="h-6 px-2 text-sm text-muted-foreground">
           Away
@@ -256,7 +264,16 @@ function PlaceholderRow() {
 }
 
 export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused: () => void }) {
-  const handlers = useMemo(() => ({ onRefused, onNotice: showNotice }), [onRefused]);
+  // The voice hook needs the socket's `send`, and the socket passes on the voice answers.
+  const voiceAnswer = useRef<(answer: VoiceAnswer) => void>(() => undefined);
+  const handlers = useMemo(
+    () => ({
+      onRefused,
+      onNotice: showNotice,
+      onVoice: (answer: VoiceAnswer) => voiceAnswer.current(answer),
+    }),
+    [onRefused],
+  );
   // A room you just created has only you in it, with you as host: show that at once.
   const [initial] = useState(() =>
     wasCreatedHere(code)
@@ -271,6 +288,17 @@ export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused:
   useEffect(() => forgetCreatedHere(code), [code]);
   const { status, players, hostId, game, send, serverNow, removePlayer, playHere, leaveRoom } =
     useRoomSocket(code, me.id, handlers, initial);
+  const session = game.status?.session ?? null;
+  const picked = session ? findWebGame(session.gameId) : undefined;
+  // Seated in a game that needs no talking: out of the room's call until out of the game (D72).
+  const [sittingOut, setSittingOut] = useState(false);
+  const sitsOut = stepsOutOfVoice(session, picked?.definition.voice, me.id, sittingOut);
+  if (sitsOut !== sittingOut) setSittingOut(sitsOut);
+  const inRoom = status !== "missing" && status !== "removed" && status !== "replaced";
+  const voice = useVoice(send, inRoom && !sitsOut, status === "live");
+  useEffect(() => {
+    voiceAnswer.current = voice.answer;
+  }, [voice.answer]);
   const [removing, setRemoving] = useState<RoomPlayer | null>(null);
   const { label, dot } = STATUS[status];
   const joining = hostId === null;
@@ -280,10 +308,8 @@ export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused:
   const rows = joining ? [] : orderPlayers(players, me.id);
   useHostChangeToast(hostId, players, me.id);
 
-  const session = game.status?.session ?? null;
   const myRole = roleIn(session, me.id);
   const isHost = hostId === me.id;
-  const picked = session ? findWebGame(session.gameId) : undefined;
   const [dismissedId, setDismissedId] = useState<number | null>(null);
   useBannedNotice(session?.banned.includes(me.id) ?? false);
   // Once someone has joined or spectated a session, its popup never comes back for them.
@@ -339,6 +365,7 @@ export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused:
           send={send}
           serverNow={serverNow}
           onInvite={() => void shareRoom(code)}
+          voiceControl={<VoiceButton voice={voice} />}
         />
       </PlayerColorsProvider>
     );
@@ -397,6 +424,9 @@ export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused:
             </span>
           )}
         </div>
+        <div className="mt-3">
+          <VoiceBar voice={voice} />
+        </div>
         <ul className="mt-3 divide-y">
           {rows.map((player) => (
             <PlayerRow
@@ -405,6 +435,7 @@ export function Room({ me, code, onRefused }: { me: Me; code: string; onRefused:
               me={me}
               hostId={hostId}
               role={roleIn(session, player.id)}
+              voiceMark={<VoiceMark voice={voice} personId={player.id} />}
               onRemove={canRemove(player) ? () => setRemoving(player) : undefined}
             />
           ))}

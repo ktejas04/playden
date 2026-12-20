@@ -96,6 +96,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("move"), move: z.unknown() }),
   /** A gap in the numbered deltas (D55): send this device its full view again. */
   z.strictObject({ type: z.literal("game.resync") }),
+  /** Join the room's voice call (D70): the room answers `voice.token` or `voice.failed`. */
+  z.strictObject({ type: z.literal("voice.join") }),
 ]);
 
 export const serverMessageSchema = z.discriminatedUnion("type", [
@@ -149,6 +151,9 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
     playerId: userIdSchema,
     name: z.string().min(1).max(40),
   }),
+  /** The answer to `voice.join`: this person's token for the room's RealtimeKit meeting. */
+  z.strictObject({ type: z.literal("voice.token"), token: z.string().min(1).max(8192) }),
+  z.strictObject({ type: z.literal("voice.failed"), reason: z.string() }),
 ]);
 
 export type RoomPlayer = z.infer<typeof roomPlayerSchema>;
@@ -159,6 +164,7 @@ export type SessionPlayer = z.infer<typeof sessionPlayerSchema>;
 export type GameSession = z.infer<typeof gameSessionSchema>;
 export type GameStatus = Extract<ServerMessage, { type: "game.status" }>;
 export type GameNotice = Extract<ServerMessage, { type: "game.notice" }>;
+export type VoiceAnswer = Extract<ServerMessage, { type: "voice.token" | "voice.failed" }>;
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; reason: string };
 

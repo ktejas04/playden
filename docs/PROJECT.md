@@ -125,6 +125,8 @@ Every agreed decision in one place. Sections below explain the details.
 | D68 | Product | **Flip 7 goes live** (drops `devOnly`, as Tap Race in D54 and Sketch Battle in D60), after the owner's play tests of task 042: the Monte Carlo table, a drawn card revealed full size in the middle (F17), and the deciding round shown before the results (F18). Its room summary names the target score, not a fixed 200, as the host sets it | 2026-11-29 |
 | D69 | Voice | **Price and voice channels changed by D70.** **Voice comes next, on Cloudflare RealtimeKit instead of the raw SFU.** D11 chose the raw SFU because RealtimeKit had no free tier; it is now free in beta, with a planned 10,000 participant-minutes a month free after (then $0.002/min), which covers weekly game nights (12 people × 3 h ≈ 2,200). The raw SFU knows only sessions and tracks, so we would write rooms, joins, leaves, reconnects and mute state ourselves; RealtimeKit's SDK gives rooms, mute, speaking indicators and roles (presets) out of the box, on the same Cloudflare SFU and TURN, so no infrastructure moves. If voice use passes the free allowance (about 30 people in voice several nights a week), switch the connection layer to the raw SFU (1,000 GB/month free). Voice goes before more games because Codenames, Secret Hitler and Wavelength are built with it and it is the biggest unknown left; game night 1 runs now on Sketch Battle and Flip 7 with a WhatsApp call. Order now: voice; then Trio, the D66 quick games (Skull, Vegas, Just One, Love Letter, Fake Artist) and the voice games (Codenames, Secret Hitler, Wavelength), picked by what game nights ask for. Vegas joins the quick games; No Thanks! moves to backups. Changes D11, D66 | 2026-11-30 |
 | D70 | Voice | **One opt-in voice call per room; games only mute; audio-only pricing.** *Price* (Cloudflare's pricing page, read 2026-12-11): RealtimeKit is billed now, not a free beta; every account gets 10,000 participant-minutes a month free, then $0.0005/min for audio-only participants ($0.002/min is the audio and video rate D69 quoted). Whether a participant is audio-only is set by their preset, so every PlayDen preset is audio-only. 7–8 people, 1 h, 3 nights a week ≈ 6,000 min/month, $0; 40,000 min/month ≈ $15. *Model*: a room has one RealtimeKit meeting. Nobody is connected until they tap "Join voice", and they stay connected across games until they tap "Leave"; nothing connects for players who never join. People use it to talk in the lobby, pick games and chat through no-voice games. There is no separate game voice channel: while a game runs, the game decides per phase who may speak (`voice` in the contract, like `chat` in D63), and spectators may not speak while a game runs, as with room chat (D63). *Muting* (API reference, read 2026-12-11): the server can mute players (`active-session/mute`, `mute-all`), but a muted player can unmute themselves if their preset lets them produce audio (`allow_unmute` is ignored). So a game mute is a server mute plus the unmute button disabled in PlayDen until the phase ends, which is enough for a private group. A hard block is a listen-only preset (`can_produce: NOT_ALLOWED`), given when joining, so it needs a rejoin; used only if soft mutes are abused. Whether a preset change applies to someone already connected is not documented; the voice task checks it on a phone. A second meeting is needed only for groups that must not hear each other (team-private channels, Mafia's night channel, spectators talking during a game); none is planned. Replaces the two voice levels (room and game channel) planned alongside D63. Changes D69 | 2026-12-11 |
+| D71 | Local dev | **A tunnel link for testing before production.** The microphone needs https (or `localhost`), so phones can't test voice on `http://<pc-ip>`. `cloudflared tunnel --url http://localhost:5173` gives a free `https://<random>.trycloudflare.com` link to the local site that friends on any network can open; Vite allows `*.trycloudflare.com`. A tunnel link is public, so test-player sign-in (D48) works there only when the request carries `DEV_TUNNEL_KEY` from `.dev.vars`: the link passes it as `?tunnel=<key>`, the tab keeps it, and sign-in sends it as a header. Without the key, or on any other public host, it stays 404. Extends D48; task 043 | 2026-12-11 |
+| D72 | Voice | **Everyone is in the room's call, muted; no-voice games take their players out.** Entering a room joins its voice call automatically, muted, so there is no Join voice step; the mic icon unmutes, and the browser asks for the microphone only at the first unmute. Leave voice keeps someone out until they tap Join voice (also after a failed join, so nothing retries in a loop); a dropped room connection doesn't end the call. A game declares `voice: "room"` to keep its seated players in the call (voice games, which add mute rules per phase later); any other game is a no-voice game: its seated players step out of the call at Start and come back, muted, only when they leave the game or the room goes back to idle (they stay out through results and Play again), while spectators and everyone else keep talking. Players are taken out on their own phones (D70's soft rules). The room's meeting is still made on the first join, about a second after the room opens, and is marked inactive (`PATCH …/meetings/{id}` `status: INACTIVE`) when the room closes, so old tokens can't rejoin it; an idle meeting costs nothing, meetings can't be deleted, and a failed call changes nothing. Minutes now count from entering a room (8 people × 2 h × 3 nights a week ≈ 12,500 a month ≈ $1.25). Changes D70; task 043 | 2026-12-11 |
 
 ## Scope: v1 vs later
 
@@ -391,15 +393,14 @@ Cloudflare's free plan fails requests instead of billing when its limits are exc
 
 **Cloudflare RealtimeKit (D69).** RealtimeKit runs on Cloudflare's SFU and TURN and gives us rooms, joining and leaving, reconnects, mute, speaking indicators and roles (presets: who may speak, who may mute others) through its SDK. The Worker creates one RealtimeKit meeting per room and hands each person who joins voice a token; browsers connect to RealtimeKit directly. We write only the PlayDen side: who may speak in each phase, and the controls. The raw SFU (D11) stays the fallback if usage gets expensive: it knows only sessions and tracks, so we would write rooms and connection handling ourselves, with the Room object doing the signalling.
 
-**One opt-in call per room (D70).** Nobody is connected until they tap "Join voice"; they stay connected across games until they tap "Leave". People use it to talk in the lobby, pick the next game and chat through games. There is no separate game voice channel: the running game only mutes people.
+**One call per room, everyone in it muted (D70, D72).** Entering a room joins its call automatically, muted; the mic icon unmutes (the browser asks for the microphone at the first unmute), and Leave voice keeps someone out until Join voice. People use it to talk in the lobby, pick the next game and chat. There is no separate game voice channel: a game either keeps its players in the call (`voice: "room"`, with mute rules) or takes them out while it runs.
 
 | Situation | Who may speak |
 | --- | --- |
 | Lobby, between games | Everyone in voice |
-| A game where talk doesn't matter (Flip 7, Trio, Skull, …) | Every seated player in voice; spectators may not speak while a game runs (as room chat, D63) |
-| A game where talk gives the answer away (Sketch Battle, Just One) | Nobody while a round or clue phase is live |
-| A game built on voice (Codenames, Secret Hitler, Wavelength) | Seated players, minus whoever the phase mutes |
-| Game ends | Everyone in voice again; nobody reconnects |
+| A no-voice game (Flip 7, Trio, Sketch Battle, …) | Its seated players are out of the call from Start until they leave the game or the room goes idle; spectators and everyone else keep talking (D72) |
+| A game built on voice (Codenames, Secret Hitler, Wavelength) | Seated players, minus whoever the phase mutes; spectators may not speak while it runs (as room chat, D63) |
+| The room closes | The call ends; the meeting is marked inactive (D72) |
 
 **Speaking rules, set by the game per phase** (`voice` in the contract, like `chat`)
 
@@ -416,7 +417,7 @@ Cloudflare's free plan fails requests instead of billing when its limits are exc
 
 **Phones.** Every provider has the same quirks to test: iOS Safari only plays audio after a tap, Bluetooth earbuds switch audio routes, and switching apps or networks drops the connection. Test on Android and iPhone, on Wi-Fi and mobile data.
 
-**Player controls:** Join voice / Leave, mute/unmute, push-to-talk option, per-player volume, a speaking indicator on each seat.
+**Player controls:** mute/unmute (muted on entry), Leave voice / Join voice, a speaking indicator on each seat; push-to-talk and per-player volume later.
 
 ## Mobile UX, learn controls and learn mode
 
@@ -525,7 +526,7 @@ Pushing to `main` deploys to production automatically after tests pass. There ar
 
 | Environment | How it runs | Used for |
 | --- | --- | --- |
-| Local | `pnpm dev` (Vite proxying to Wrangler dev, D27) | Building and testing on your machine and on phones on the same Wi-Fi. Google sign-in works on `localhost` only; test players cover phones and multi-player testing (D48) |
+| Local | `pnpm dev` (Vite proxying to Wrangler dev, D27) | Building and testing on your machine and on phones on the same Wi-Fi. Google sign-in works on `localhost` only; test players cover phones and multi-player testing (D48). A quick tunnel gives an https link to share, which voice needs (D71) |
 | Production | One Cloudflare Worker (site + API + sockets) from `main` | Game nights |
 
 **CI pipeline (GitHub Actions, on every push and pull request)**
@@ -601,20 +602,20 @@ Each game gets its own spec doc in `docs/games/` (rules, edge cases, scoring for
 
 | Game | Version | Players | Voice | Spec doc |
 | --- | --- | --- | --- | --- |
-| Sketch Battle | v1 | 4–16, two teams | Muted in rounds | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
-| Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | Room call | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
-| Trio | v2, after Flip 7 (D62) | 3–6 | Room call | To write |
-| Skull | v2, after Trio (D66) | 3–6 | Room call | To write |
-| Just One | v2, after Skull (D66) | 3–12, co-op | Muted during clues | To write |
-| Love Letter | v2, after Just One (D66) | 2–6 | Room call | To write |
-| Fake Artist | v2, after Love Letter (D66) | 5–10 | Room call | To write |
-| Vegas | v2, after Skull (D69) | 2–5 | Room call | To write |
-| No Thanks! | Backup (D69) | 3–7 | Room call | To write |
+| Sketch Battle | v1 | 4–16, two teams | Players step out | [`docs/games/sketch-battle.md`](games/sketch-battle.md) |
+| Flip 7 (`bust-or-bank`) | v2, next (D62) | 3–18 | Players step out | [`docs/games/bust-or-bank/bust-or-bank.md`](games/bust-or-bank/bust-or-bank.md) |
+| Trio | v2, after Flip 7 (D62) | 3–6 | Players step out | To write |
+| Skull | v2, after Trio (D66) | 3–6 | Players step out | To write |
+| Just One | v2, after Skull (D66) | 3–12, co-op | Players step out | To write |
+| Love Letter | v2, after Just One (D66) | 2–6 | Players step out | To write |
+| Fake Artist | v2, after Love Letter (D66) | 5–10 | Players step out | To write |
+| Vegas | v2, after Skull (D69) | 2–5 | Players step out | To write |
+| No Thanks! | Backup (D69) | 3–7 | Players step out | To write |
 | Codenames | v2, after voice (D69) | 4–16, two teams | Built on it | To write |
 | Secret Hitler | v2, after voice (D69) | 5–10 | Built on it | To write |
 | Wavelength | v2, after voice (D69) | 2–12 | Built on it | To write |
 
-Voice (D70): *Room call* means the room's voice call carries on as normal; *Muted in rounds* / *Muted during clues* means the game mutes everyone in those phases; *Built on it* means the game is designed around talking, with its own mute rules. Each game's rules, settings and decisions are in its spec (D57). Sketch Battle's mechanics copy drawbattle.io; its name, look and words are ours (D17).
+Voice (D72): *Players step out* means seated players leave the room's call while the game runs (spectators keep talking); *Built on it* means the game keeps everyone in the call (`voice: "room"`) with its own mute rules. Each game's rules, settings and decisions are in its spec (D57). Sketch Battle's mechanics copy drawbattle.io; its name, look and words are ours (D17).
 
 ## Agent playbook
 

@@ -7,7 +7,14 @@ import {
   inRunningGame,
   parseClientMessage,
 } from "@playden/protocol";
-import { AWAY_GRACE_MS, LIVE_MAX_UNSAVED_MS, roomEmptyCloseMs, startCountdownMs } from "../config";
+import {
+  AWAY_GRACE_MS,
+  LIVE_MAX_UNSAVED_MS,
+  VOICE_JOIN_GAP_MS,
+  VOICE_PRESET_NAME,
+  roomEmptyCloseMs,
+  startCountdownMs,
+} from "../config";
 import type { Env } from "../env";
 import { refuseSocket } from "../http";
 import { getDb } from "../db/client";
@@ -29,6 +36,7 @@ import {
 import { type Bucket, moveLimitFor, takeToken } from "./rateLimit";
 import { findGame } from "../games";
 import { TableStore, bookAlarm, gameOf, tableDeadline } from "./tableSync";
+import { RealtimeKit, type RoomVoice, voiceCredentials } from "./voice";
 
 export const ROOM_HEADERS = {
   userId: "x-playden-user-id",
@@ -56,6 +64,8 @@ const HOST_KEY = "host";
 const MEMBERS_KEY = "members";
 /** User ids the host removed; refused until the room closes (D42, D59). */
 const REMOVED_KEY = "removed";
+/** The room's voice call (D70): its RealtimeKit meeting and participants (voice.ts). */
+const VOICE_KEY = "voice";
 
 /**
  * One room. It exists only after `create`; it closes itself (all storage deleted) once it
@@ -88,6 +98,10 @@ export class Room extends DurableObject<Env> {
   });
   /** Writes to the permanent record in D1 (D58), in order; game play never waits on them. */
   private readonly records = new RecordWriter((write) => writeRecord(getDb(this.env.DB), write));
+  /** When each connection last asked to join voice; repeats sooner than VOICE_JOIN_GAP_MS are dropped. */
+  private readonly voiceJoins = new WeakMap<WebSocket, number>();
+  /** Voice joins run one at a time, so two people joining together share one meeting. */
+  private voiceQueue: Promise<void> = Promise.resolve();
 
   /** Returns false when the code is already taken by a live room. */
   async create(code: string, createdBy: string, now: number): Promise<boolean> {
@@ -178,6 +192,7 @@ export class Room extends DurableObject<Env> {
     if (this.openSockets().length === 0) {
       // With nobody connected, the only alarm set is the empty-room close.
       await this.recordClose();
+      await this.closeVoice();
       this.store.forget();
       await this.ctx.storage.deleteAll();
       return;
@@ -279,6 +294,15 @@ export class Room extends DurableObject<Env> {
       case "game.resync":
         await this.table().resync(ws);
         break;
+      case "voice.join": {
+        const now = Date.now();
+        if (now - (this.voiceJoins.get(ws) ?? -Infinity) < VOICE_JOIN_GAP_MS) break;
+        this.voiceJoins.set(ws, now);
+        const join = this.voiceQueue.then(() => this.joinVoice(ws));
+        this.voiceQueue = join.catch(() => undefined);
+        await join;
+        break;
+      }
       case "move": {
         const limit = moveLimitFor(gameOf(await this.store.load()));
         const { ok, bucket } = takeToken(this.moveBuckets.get(ws), Date.now(), limit);
@@ -289,6 +313,61 @@ export class Room extends DurableObject<Env> {
       }
       default:
         await this.table().handle(ws, parsed.message);
+    }
+  }
+
+  /** The room is closing: its meeting is marked inactive, so old tokens can't rejoin it (D72). */
+  private async closeVoice(): Promise<void> {
+    const voice = await this.ctx.storage.get<RoomVoice>(VOICE_KEY);
+    const credentials = voiceCredentials(this.env);
+    if (!voice || !credentials) return;
+    try {
+      await new RealtimeKit(credentials).deactivateMeeting(voice.meetingId);
+    } catch (error) {
+      // An active, empty meeting costs nothing; the room closes regardless.
+      console.error("Couldn't mark the voice meeting inactive", error);
+    }
+  }
+
+  /**
+   * Hands this person a token for the room's voice call, creating the RealtimeKit meeting on
+   * first use. Someone who joined before keeps their participant and gets a fresh token.
+   */
+  private async joinVoice(ws: WebSocket): Promise<void> {
+    const info = await this.info();
+    if (!info) return;
+    const credentials = voiceCredentials(this.env);
+    if (!credentials) {
+      this.send(ws, { type: "voice.failed", reason: "Voice isn't set up on this server" });
+      return;
+    }
+    const { userId, name } = attachmentOf(ws);
+    const kit = new RealtimeKit(credentials);
+    try {
+      let voice = await this.ctx.storage.get<RoomVoice>(VOICE_KEY);
+      if (!voice) {
+        voice = { meetingId: await kit.createMeeting(`PlayDen ${info.code}`), participants: {} };
+        await this.ctx.storage.put(VOICE_KEY, voice);
+      }
+      const known = voice.participants[userId];
+      let token = known ? await kit.refreshToken(voice.meetingId, known) : null;
+      if (!token) {
+        const added = await kit.addParticipant(voice.meetingId, {
+          personId: userId,
+          name,
+          presetName: VOICE_PRESET_NAME,
+        });
+        voice = {
+          ...voice,
+          participants: { ...voice.participants, [userId]: added.participantId },
+        };
+        await this.ctx.storage.put(VOICE_KEY, voice);
+        token = added.token;
+      }
+      this.send(ws, { type: "voice.token", token });
+    } catch (error) {
+      console.error("Voice join failed", error);
+      this.send(ws, { type: "voice.failed", reason: "Voice couldn't start. Try again" });
     }
   }
 

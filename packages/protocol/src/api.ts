@@ -59,3 +59,10 @@ export interface AdminUser {
 export interface ApiError {
   error: string;
 }
+
+/**
+ * Test-player sign-in over a tunnel link (D71) needs this header, carrying the dev server's
+ * DEV_TUNNEL_KEY; the link passes the key as `?tunnel=`.
+ */
+export const DEV_TUNNEL_KEY_HEADER = "x-playden-tunnel-key";
+export const DEV_TUNNEL_KEY_PARAM = "tunnel";

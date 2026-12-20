@@ -136,6 +136,14 @@ Free up to about 95 minutes a night for 8 people, 3 nights a week. Raw SFU traff
 | Order after voice | Trio, Skull, Vegas, Just One, Love Letter, Fake Artist and the voice games, picked by what game nights ask for |
 | Catalog | Vegas added; No Thanks! moved to backups |
 
+**D72 (2026-12-11), changes D70**
+
+| Decision | Detail |
+| --- | --- |
+| Auto-join, muted | Entering a room joins its call muted; the mic icon unmutes; the browser asks for the microphone at the first unmute; Leave voice keeps someone out until Join voice |
+| No-voice games | Seated players step out at Start and come back, muted, only when they leave the game or the room goes idle; spectators and others keep talking. Voice games declare `voice: "room"` |
+| Meeting | Made on the first join (about a second after the room opens); marked inactive when the room closes, so old tokens can't rejoin. Idle meetings cost nothing and can't be deleted |
+
 **D70 (2026-12-11)**
 
 | Decision | Detail |

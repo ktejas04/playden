@@ -285,6 +285,7 @@ export function GameScreen({
   send,
   serverNow,
   onInvite,
+  voiceControl,
 }: {
   code: string;
   me: string;
@@ -299,6 +300,8 @@ export function GameScreen({
   serverNow: () => number;
   /** Shares the room link; link joins still work until the game starts. */
   onInvite: () => void;
+  /** The room's voice button (D70); the call stays on across games. */
+  voiceControl?: ReactNode;
 }) {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [choosingGame, setChoosingGame] = useState(false);
@@ -384,6 +387,7 @@ export function GameScreen({
           </p>
           <h1 className="truncate font-heading text-2xl font-bold">{game.definition.name}</h1>
         </div>
+        {voiceControl}
         {phase !== "results" && (
           <Badge variant={role === "player" ? "default" : "outline"} className="h-7 px-2.5 text-sm">
             {role === "player" ? "Playing" : "Spectating"}

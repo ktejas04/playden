@@ -1,3 +1,4 @@
+import { DEV_TUNNEL_KEY_HEADER } from "@playden/protocol";
 import type { Env } from "../env";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -16,9 +17,20 @@ export function isLocalHost(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname) || isPrivateIPv4(hostname);
 }
 
-/** Test-player sign-in exists only with DEV_LOGIN=true, and only for local addresses (D48). */
-export function isDevLoginAllowed(env: Env, url: URL): boolean {
-  return env.DEV_LOGIN === "true" && isLocalHost(url.hostname);
+/** A Cloudflare quick tunnel to the dev server (`cloudflared tunnel --url`), D71. */
+export function isTunnelHost(hostname: string): boolean {
+  return hostname.endsWith(".trycloudflare.com");
+}
+
+/**
+ * Test-player sign-in exists only with DEV_LOGIN=true: for local addresses (D48), and for a
+ * tunnel link when the request carries DEV_TUNNEL_KEY (D71), since a tunnel link is public.
+ */
+export function isDevLoginAllowed(env: Env, url: URL, headers: Headers): boolean {
+  if (env.DEV_LOGIN !== "true") return false;
+  if (isLocalHost(url.hostname)) return true;
+  const key = env.DEV_TUNNEL_KEY;
+  return !!key && isTunnelHost(url.hostname) && headers.get(DEV_TUNNEL_KEY_HEADER) === key;
 }
 
 /**
@@ -26,7 +38,7 @@ export function isDevLoginAllowed(env: Env, url: URL): boolean {
  * reaching the dev server at http://192.168.x.x needs the session cookie without it.
  */
 export function cookieIsSecure(env: Env, url: URL): boolean {
-  return !(isDevLoginAllowed(env, url) && url.protocol === "http:");
+  return !(env.DEV_LOGIN === "true" && isLocalHost(url.hostname) && url.protocol === "http:");
 }
 
 export function devUserSlug(name: string): string {
