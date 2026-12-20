@@ -10,6 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@cloudflare/realtimekit": "^2.2.0",
     "@playden/engine": "workspace:*",
     "@playden/game-bust-or-bank": "workspace:*",
     "@playden/game-sketch-battle": "workspace:*",

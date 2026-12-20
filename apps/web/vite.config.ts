@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), preloadLatinFonts()],
     server: {
       host: true,
+      // A Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5173`), D71.
+      allowedHosts: [".trycloudflare.com"],
       proxy: {
         "/api": { target: workerUrl, ws: true },
         "/auth": { target: workerUrl },

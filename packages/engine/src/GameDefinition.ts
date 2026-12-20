@@ -80,6 +80,12 @@ export interface GameDefinition<State, Move, View, Config, Delta = unknown> {
   devOnly?: boolean;
   /** Replaces the platform's per-connection move limit (D54) for this game. */
   moveLimit?: MoveLimit;
+  /**
+   * `"room"`: seated players stay in the room's voice call while it runs (D72). Unset: the
+   * game needs no talking, so its seated players step out of the call from Start until they
+   * leave the game or the room goes back to idle; spectators and others keep talking.
+   */
+  voice?: "room";
 
   defaultConfig: Config;
   configSchema: z.ZodType<Config>;

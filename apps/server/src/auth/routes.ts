@@ -88,14 +88,16 @@ export const authRoutes: Route[] = [
   {
     method: "GET",
     path: "/auth/dev",
-    handler: ({ env, url }) =>
-      isDevLoginAllowed(env, url) ? json({ enabled: true }) : errorJson(404, "Not found"),
+    handler: ({ request, env, url }) =>
+      isDevLoginAllowed(env, url, request.headers)
+        ? json({ enabled: true })
+        : errorJson(404, "Not found"),
   },
   {
     method: "POST",
     path: "/auth/dev",
     handler: async ({ request, env, url, db, now }) => {
-      if (!isDevLoginAllowed(env, url)) return errorJson(404, "Not found");
+      if (!isDevLoginAllowed(env, url, request.headers)) return errorJson(404, "Not found");
       const parsed = devSignInSchema.safeParse(await readJson(request));
       if (!parsed.success) {
         return errorJson(400, parsed.error.issues[0]?.message ?? "Enter a name");

@@ -2,6 +2,7 @@ import {
   type ClientMessage,
   type RoomPlayer,
   type ServerMessage,
+  type VoiceAnswer,
   parseServerMessage,
 } from "@playden/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -39,6 +40,8 @@ interface RoomSocketHandlers {
   /** The account can't play (signed out or not allowed); the app rechecks it. */
   onRefused: () => void;
   onNotice: (notice: RoomNotice) => void;
+  /** The room's answer to `voice.join`. */
+  onVoice: (answer: VoiceAnswer) => void;
 }
 
 /**
@@ -63,6 +66,8 @@ export function useRoomSocket(
   const [game, setGame] = useState<RoomGame>(NO_GAME);
   const handlersRef = useRef(handlers);
   const socketRef = useRef<WebSocket | null>(null);
+  /** Messages sent while a socket was still opening; they go out when it opens. */
+  const pendingRef = useRef(new WeakMap<WebSocket, string[]>());
   /** Server clock minus this device's clock, from the latest ping. */
   const offsetRef = useRef(0);
 
@@ -101,6 +106,10 @@ export function useRoomSocket(
         message.type === "game.notice"
       ) {
         handlersRef.current.onNotice(message);
+        return;
+      }
+      if (message.type === "voice.token" || message.type === "voice.failed") {
+        handlersRef.current.onVoice(message);
         return;
       }
       if (message.type === "pong") {
@@ -149,7 +158,11 @@ export function useRoomSocket(
       });
       ws.addEventListener("close", (event) => closed(ws, event.code));
       // Measure the clock offset at once, so game countdowns are right from the start.
-      ws.addEventListener("open", () => ping(ws));
+      ws.addEventListener("open", () => {
+        ping(ws);
+        for (const message of pendingRef.current.get(ws) ?? []) ws.send(message);
+        pendingRef.current.delete(ws);
+      });
       ping(ws);
 
       if (early) {
@@ -182,10 +195,19 @@ export function useRoomSocket(
     };
   }, [code, myId, generation]);
 
-  /** Sends a message if connected; the room answers with new state or an error. */
+  /**
+   * Sends a message; the room answers with new state or an error. One sent while the socket
+   * is still opening (e.g. the screen shows the room from an earlier socket that was just
+   * replaced) waits for it to open; with no socket, or one closing, it's dropped.
+   */
   const send = useCallback((message: ClientMessage) => {
     const ws = socketRef.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    if (!ws) return;
+    const raw = JSON.stringify(message);
+    if (ws.readyState === WebSocket.OPEN) ws.send(raw);
+    else if (ws.readyState === WebSocket.CONNECTING) {
+      pendingRef.current.set(ws, [...(pendingRef.current.get(ws) ?? []), raw]);
+    }
   }, []);
 
   // A missed delta (D55): ask once for the full view; deltas wait until it arrives.

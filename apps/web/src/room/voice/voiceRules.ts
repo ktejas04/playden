@@ -1,0 +1,56 @@
+import type { GameDefinition } from "@playden/engine";
+import type { GameSession } from "@playden/protocol";
+
+type GameVoice = GameDefinition<unknown, unknown, unknown, unknown>["voice"];
+
+/**
+ * Whether this person is out of the room's voice call (D72): seated in a game that needs no
+ * talking, from Start until they leave the game or the room goes back to idle (`wasOut` keeps
+ * them out through Play again's setup). Spectators and everyone else stay in.
+ */
+export function stepsOutOfVoice(
+  session: GameSession | null,
+  gameVoice: GameVoice,
+  personId: string,
+  wasOut: boolean,
+): boolean {
+  const seated = session?.players.some((p) => p.id === personId && !p.left) ?? false;
+  if (!session || !seated || gameVoice === "room") return false;
+  return wasOut || session.phase !== "setup";
+}
+
+/** Loudness (RMS of samples in -1…1) from which someone counts as talking; hiss sits under ~0.01. */
+export const SPEAKING_LEVEL = 0.02;
+/** Still lit this long after the last loud moment: covers gaps between words, not between sentences. */
+export const SPEAKING_HOLD_MS = 300;
+/** How often everyone's loudness is read. */
+export const SPEAKING_CHECK_MS = 100;
+
+/** Root mean square of one block of audio samples. */
+export function audioLevel(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
+}
+
+/** Who is speaking at `now`, from when each person was last at the speaking level. */
+export function speakingNow(lastLoud: ReadonlyMap<string, number>, now: number): Set<string> {
+  const speaking = new Set<string>();
+  for (const [id, at] of lastLoud) if (now - at <= SPEAKING_HOLD_MS) speaking.add(id);
+  return speaking;
+}
+
+/**
+ * After Mute, the mic keeps sending this long: a phone's voice reaches others ~0.8 s late
+ * (capture, noise suppression, network), and turning the mic off at once loses those last words.
+ */
+export const MUTE_TAIL_MS = 800;
+
+/** Idle in the call this long and the device leaves voice on its own, to save minutes (D74). */
+export const IDLE_LEAVE_MS = 10 * 60_000;
+
+/** In the call for nothing (D74): alone in it, or muted with the page out of view. */
+export function idleInVoice(state: { people: number; hidden: boolean; muted: boolean }): boolean {
+  return state.people <= 1 || (state.hidden && state.muted);
+}

@@ -69,6 +69,16 @@ Google sign-in only works on `localhost`, so local testing uses **test players**
 - **Several players on one PC:** each address keeps its own sign-in, so `http://localhost:5173`, `http://127.0.0.1:5173` and `http://<pc-ip>:5173` can be three different players. Private windows add more.
 - **Admin as a test player:** add the test player's email, e.g. `asha@dev.playden.invalid`, to `ADMIN_EMAILS` in `.dev.vars`.
 
+### Testing voice, and a link to share (D71)
+
+Browsers only allow the microphone on `https://` or `localhost`, so a phone on `http://<pc-ip>:5173` can play but not join voice. A Cloudflare quick tunnel gives the local site an https link that works from any network:
+
+1. In `apps/server/.dev.vars`: `DEV_LOGIN=true`, a `DEV_TUNNEL_KEY` (any long random string, e.g. from `openssl rand -hex 16`), and the RealtimeKit values `REALTIMEKIT_ACCOUNT_ID`, `REALTIMEKIT_APP_ID`, `REALTIMEKIT_API_TOKEN` (the token needs Account → Realtime → Admin). The RealtimeKit app needs an audio-only preset named `player`.
+2. `pnpm dev`, then in another terminal `cloudflared tunnel --url http://localhost:5173` (`brew install cloudflared` once). It prints `https://<random>.trycloudflare.com`.
+3. Share `https://<random>.trycloudflare.com/?tunnel=<DEV_TUNNEL_KEY>`. Without the key the test-player sign-in isn't there, so a stranger who finds the link can't get in. The link dies when you stop the tunnel; each run gets a new one.
+
+Voice uses the real RealtimeKit even locally (only the Worker runs on your machine), so test calls count towards its 10,000 free minutes a month.
+
 Before pushing: `pnpm check` runs typecheck, lint, format check and tests in one go. `pnpm dev` alone starts the site without the setup steps.
 
 ## Deploying
@@ -85,7 +95,7 @@ Every push to `main` runs the checks on GitHub; once Cloudflare is set up it als
 
 1. Create a free account and pick a `workers.dev` subdomain.
 2. In `D:\Projects\PlayDen`: `pnpm --filter @playden/server exec wrangler login`, then `pnpm --filter @playden/server exec wrangler d1 create playden`. Put the printed `database_id` under `[env.production]` in `apps/server/wrangler.toml` (the top-level id is the local placeholder; leave it).
-3. Worker secrets, one at a time: `pnpm --filter @playden/server exec wrangler secret put GOOGLE_CLIENT_ID --env production` (then `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`). These are the production values; local ones stay in `.dev.vars`.
+3. Worker secrets, one at a time: `pnpm --filter @playden/server exec wrangler secret put GOOGLE_CLIENT_ID --env production` (then `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`, and for voice `REALTIMEKIT_ACCOUNT_ID`, `REALTIMEKIT_APP_ID`, `REALTIMEKIT_API_TOKEN`). These are the production values; local ones stay in `.dev.vars`.
 
 **GitHub** (repo → Settings → Secrets and variables → Actions)
 

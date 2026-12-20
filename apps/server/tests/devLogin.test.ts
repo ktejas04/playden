@@ -137,6 +137,44 @@ describe("dev test-player sign-in (D48)", () => {
   });
 });
 
+describe("test-player sign-in over a tunnel link (D71)", () => {
+  const TUNNEL = "https://quiet-fox-lamp.trycloudflare.com";
+  const withKey = (key: string) => ({ "x-playden-tunnel-key": key });
+
+  function tunnelApp(tunnelKey: string | undefined) {
+    const app = createApp({ google: () => noGoogle, now: () => NOW });
+    const testEnv = { ...env, DEV_LOGIN: "true", DEV_TUNNEL_KEY: tunnelKey };
+    return (url: string, init?: RequestInit) => app.fetch(new Request(url, init), testEnv);
+  }
+
+  it("is enabled with the right key, and signs in with a Secure cookie", async () => {
+    const fetchApp = tunnelApp("s3cret");
+    expect((await fetchApp(`${TUNNEL}/auth/dev`, { headers: withKey("s3cret") })).status).toBe(200);
+    const response = await fetchApp(`${TUNNEL}/auth/dev`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...withKey("s3cret") },
+      body: JSON.stringify({ name: "Faiz" }),
+    });
+    expect(response.status).toBe(204);
+    expect(sessionFrom(response)?.header).toContain("Secure");
+  });
+
+  it("is not found without the key, with a wrong key, or when no key is set", async () => {
+    expect((await tunnelApp("s3cret")(`${TUNNEL}/auth/dev`)).status).toBe(404);
+    const wrong = await tunnelApp("s3cret")(`${TUNNEL}/auth/dev`, { headers: withKey("guess") });
+    expect(wrong.status).toBe(404);
+    const unset = await tunnelApp(undefined)(`${TUNNEL}/auth/dev`, { headers: withKey("") });
+    expect(unset.status).toBe(404);
+  });
+
+  it("is not found for any other public host, even with the key", async () => {
+    const response = await tunnelApp("s3cret")("https://trycloudflare.com.evil.example/auth/dev", {
+      headers: withKey("s3cret"),
+    });
+    expect(response.status).toBe(404);
+  });
+});
+
 describe("isLocalHost", () => {
   it.each([
     "localhost",

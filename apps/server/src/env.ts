@@ -11,6 +11,12 @@ declare global {
       START_COUNTDOWN_MS?: string;
       /** Local testing only: "true" turns on test-player sign-in for local addresses (D48). */
       DEV_LOGIN?: string;
+      /** Local testing only: test-player sign-in over a tunnel link needs this key (D71). */
+      DEV_TUNNEL_KEY?: string;
+      /** RealtimeKit (D69, D70); without all three, voice answers that it isn't set up. */
+      REALTIMEKIT_ACCOUNT_ID?: string;
+      REALTIMEKIT_APP_ID?: string;
+      REALTIMEKIT_API_TOKEN?: string;
     }
   }
 }

@@ -41,3 +41,11 @@ export function startCountdownMs(override: string | undefined): number {
 export const ASK_AGAIN_AFTER_MS = 5_000;
 /** Random codes tried before giving up when creating a room. */
 export const ROOM_CODE_ATTEMPTS = 5;
+
+/** The RealtimeKit preset everyone joins voice with: audio-only, no host controls (D70). */
+export const VOICE_PRESET_NAME = "player";
+/**
+ * A connection asking to join voice again sooner than this is ignored: each join is a call to
+ * RealtimeKit, and a real join (tap, connect) never repeats faster.
+ */
+export const VOICE_JOIN_GAP_MS = 2_000;

@@ -1,4 +1,12 @@
-import type { AccountStatus, AdminUser, ApiError, Me, Profile } from "@playden/protocol";
+import {
+  type AccountStatus,
+  type AdminUser,
+  type ApiError,
+  DEV_TUNNEL_KEY_HEADER,
+  DEV_TUNNEL_KEY_PARAM,
+  type Me,
+  type Profile,
+} from "@playden/protocol";
 
 export class ApiFailure extends Error {
   readonly status: number;
@@ -31,10 +39,26 @@ export async function fetchMe(): Promise<Me | null> {
   }
 }
 
-/** True only on a local dev server with DEV_LOGIN on (D48); production answers 404. */
+const TUNNEL_KEY_STORAGE = "playden.tunnelKey";
+
+/**
+ * A tunnel link (D71) carries the dev server's key as `?tunnel=`; it's kept for this tab, so
+ * sign-in still has it after the app moves to another page.
+ */
+export function rememberTunnelKey(location: Location): void {
+  const key = new URLSearchParams(location.search).get(DEV_TUNNEL_KEY_PARAM);
+  if (key) sessionStorage.setItem(TUNNEL_KEY_STORAGE, key);
+}
+
+function tunnelHeaders(): Record<string, string> {
+  const key = sessionStorage.getItem(TUNNEL_KEY_STORAGE);
+  return key ? { [DEV_TUNNEL_KEY_HEADER]: key } : {};
+}
+
+/** True only on a local dev server with DEV_LOGIN on (D48, D71); production answers 404. */
 export async function devSignInEnabled(): Promise<boolean> {
   try {
-    const response = await fetch("/auth/dev");
+    const response = await fetch("/auth/dev", { headers: tunnelHeaders() });
     return response.ok;
   } catch {
     return false;
@@ -42,7 +66,11 @@ export async function devSignInEnabled(): Promise<boolean> {
 }
 
 export async function devSignIn(name: string): Promise<void> {
-  await request<undefined>("/auth/dev", { method: "POST", body: JSON.stringify({ name }) });
+  await request<undefined>("/auth/dev", {
+    method: "POST",
+    headers: tunnelHeaders(),
+    body: JSON.stringify({ name }),
+  });
 }
 
 export function saveProfile(profile: Profile): Promise<Me> {

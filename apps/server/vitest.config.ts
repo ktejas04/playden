@@ -13,6 +13,11 @@ export default defineConfig({
           DEV_LOGIN: "true",
           // Socket tests play at once; the countdown itself is tested in roomGame.test.ts.
           START_COUNTDOWN_MS: "0",
+          // Fake RealtimeKit credentials, so tests never reach the real API (they stub fetch).
+          REALTIMEKIT_ACCOUNT_ID: "test-account",
+          REALTIMEKIT_APP_ID: "test-app",
+          REALTIMEKIT_API_TOKEN: "test-token",
+          DEV_TUNNEL_KEY: "test-tunnel-key",
         },
       },
     })),
