@@ -2,6 +2,7 @@ import type { ClientMessage, VoiceAnswer } from "@playden/protocol";
 import { toast } from "@playden/ui/components/sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type VoiceConnection, type VoicePerson, connectVoice, preloadVoice } from "./realtimeKit";
+import { IDLE_LEAVE_MS, idleInVoice } from "./voiceRules";
 
 /** No answer to Join voice by then (connection dropped, or asked again too soon): give up. */
 const ANSWER_TIMEOUT_MS = 10_000;
@@ -152,6 +153,26 @@ export function useVoice(
     void connection.current?.resumeAudio().catch(() => setNeedsTap(true));
   }, []);
 
+  // Idle in the call (alone, or muted with the page hidden) for long: leave it (D74).
+  const [hidden, setHidden] = useState(() => document.visibilityState === "hidden");
+  useEffect(() => {
+    const onChange = () => setHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+  const muted = people[0]?.muted ?? true;
+  const idle = phase === "on" && idleInVoice({ people: people.length, hidden, muted });
+  useEffect(() => {
+    if (!idle) return;
+    const timer = setTimeout(() => {
+      setOptedOut(true);
+      toast.info(
+        `Left voice after ${IDLE_LEAVE_MS / 60_000} idle minutes. Tap Join voice to come back.`,
+      );
+    }, IDLE_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [idle]);
+
   // Leaving the room screen ends the call.
   useEffect(
     () => () => {
@@ -168,7 +189,7 @@ export function useVoice(
     available,
     people,
     speaking,
-    muted: people[0]?.muted ?? true,
+    muted,
     needsTap,
     join,
     leave,

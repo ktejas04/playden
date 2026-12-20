@@ -46,3 +46,11 @@ export function speakingNow(lastLoud: ReadonlyMap<string, number>, now: number):
  * (capture, noise suppression, network), and turning the mic off at once loses those last words.
  */
 export const MUTE_TAIL_MS = 800;
+
+/** Idle in the call this long and the device leaves voice on its own, to save minutes (D74). */
+export const IDLE_LEAVE_MS = 10 * 60_000;
+
+/** In the call for nothing (D74): alone in it, or muted with the page out of view. */
+export function idleInVoice(state: { people: number; hidden: boolean; muted: boolean }): boolean {
+  return state.people <= 1 || (state.hidden && state.muted);
+}

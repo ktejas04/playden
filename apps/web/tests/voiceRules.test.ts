@@ -4,6 +4,7 @@ import {
   SPEAKING_HOLD_MS,
   SPEAKING_LEVEL,
   audioLevel,
+  idleInVoice,
   speakingNow,
   stepsOutOfVoice,
 } from "../src/room/voice/voiceRules";
@@ -79,5 +80,20 @@ describe("speakingNow", () => {
     expect(speakingNow(lastLoud, now + SPEAKING_HOLD_MS + 200).has("a")).toBe(false);
     lastLoud.set("a", now + 900);
     expect(speakingNow(lastLoud, now + 950).has("a")).toBe(true);
+  });
+});
+
+describe("idleInVoice", () => {
+  it("is idle alone in the call, whatever else is going on", () => {
+    expect(idleInVoice({ people: 1, hidden: false, muted: false })).toBe(true);
+  });
+
+  it("is idle with the page hidden while muted", () => {
+    expect(idleInVoice({ people: 3, hidden: true, muted: true })).toBe(true);
+  });
+
+  it("is not idle when someone else is there and this page is in view or talking", () => {
+    expect(idleInVoice({ people: 2, hidden: false, muted: true })).toBe(false);
+    expect(idleInVoice({ people: 2, hidden: true, muted: false })).toBe(false);
   });
 });
