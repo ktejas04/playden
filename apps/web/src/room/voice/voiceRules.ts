@@ -40,3 +40,9 @@ export function speakingNow(lastLoud: ReadonlyMap<string, number>, now: number):
   for (const [id, at] of lastLoud) if (now - at <= SPEAKING_HOLD_MS) speaking.add(id);
   return speaking;
 }
+
+/**
+ * After Mute, the mic keeps sending this long: a phone's voice reaches others ~0.8 s late
+ * (capture, noise suppression, network), and turning the mic off at once loses those last words.
+ */
+export const MUTE_TAIL_MS = 800;

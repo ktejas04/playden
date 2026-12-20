@@ -1,5 +1,11 @@
 import type RealtimeKitClient from "@cloudflare/realtimekit";
-import { SPEAKING_CHECK_MS, SPEAKING_LEVEL, audioLevel, speakingNow } from "./voiceRules";
+import {
+  MUTE_TAIL_MS,
+  SPEAKING_CHECK_MS,
+  SPEAKING_LEVEL,
+  audioLevel,
+  speakingNow,
+} from "./voiceRules";
 
 /**
  * The only file that talks to the RealtimeKit SDK (deep dive §6), so the transport can be
@@ -37,8 +43,12 @@ export function preloadVoice(): void {
   void import("@cloudflare/realtimekit");
 }
 
-function peopleIn(meeting: Meeting): VoicePerson[] {
-  const self = { id: meeting.self.customParticipantId, muted: !meeting.self.audioEnabled };
+/** `muting`: Mute was tapped and the mic is sending its last words; shown muted already. */
+function peopleIn(meeting: Meeting, muting: boolean): VoicePerson[] {
+  const self = {
+    id: meeting.self.customParticipantId,
+    muted: muting || !meeting.self.audioEnabled,
+  };
   const others = meeting.participants.joined
     .toArray()
     .map((p) => ({ id: p.customParticipantId ?? "", muted: !p.audioEnabled }))
@@ -54,10 +64,11 @@ interface Meter {
 }
 
 /** Unmuted people's audio tracks, this device's mic included. */
-function liveTracks(meeting: Meeting): Map<string, MediaStreamTrack> {
+function liveTracks(meeting: Meeting, muting: boolean): Map<string, MediaStreamTrack> {
   const tracks = new Map<string, MediaStreamTrack>();
   const self = meeting.self;
-  if (self.audioEnabled && self.audioTrack) tracks.set(self.customParticipantId, self.audioTrack);
+  if (!muting && self.audioEnabled && self.audioTrack)
+    tracks.set(self.customParticipantId, self.audioTrack);
   for (const p of meeting.participants.joined.toArray()) {
     if (p.customParticipantId && p.audioEnabled && p.audioTrack)
       tracks.set(p.customParticipantId, p.audioTrack);
@@ -70,7 +81,11 @@ function liveTracks(meeting: Meeting): Map<string, MediaStreamTrack> {
  * activeSpeaker names only the loudest person, and only when that changes. The meters are never
  * connected to the speakers, so nothing plays twice.
  */
-function watchSpeaking(meeting: Meeting, onChange: (ids: ReadonlySet<string>) => void) {
+function watchSpeaking(
+  meeting: Meeting,
+  isMuting: () => boolean,
+  onChange: (ids: ReadonlySet<string>) => void,
+) {
   const context = new AudioContext();
   const meters = new Map<string, Meter>();
   const lastLoud = new Map<string, number>();
@@ -85,7 +100,7 @@ function watchSpeaking(meeting: Meeting, onChange: (ids: ReadonlySet<string>) =>
   const check = () => {
     // Starts once the page has had a tap (autoplay rules); reads silence until then.
     if (context.state === "suspended") void context.resume().catch(() => undefined);
-    const tracks = liveTracks(meeting);
+    const tracks = liveTracks(meeting, isMuting());
     for (const id of meters.keys()) if (meters.get(id)?.track !== tracks.get(id)) drop(id);
     const now = performance.now();
     for (const [id, track] of tracks) {
@@ -120,6 +135,54 @@ function watchSpeaking(meeting: Meeting, onChange: (ids: ReadonlySet<string>) =>
 }
 
 /**
+ * Plays everyone else, one audio element each. A player stays attached through mutes and is
+ * dropped only when its person leaves: the SDK's own playback detaches a track the moment its
+ * mute signal arrives, cutting the last words still in the playout buffer (and replaying them at
+ * the next unmute). Kept attached, the buffer plays out and the track then goes silent.
+ */
+function playOthers(meeting: Meeting, onBlocked: () => void) {
+  const players = new Map<string, { track: MediaStreamTrack; element: HTMLAudioElement }>();
+
+  const play = (element: HTMLAudioElement) =>
+    element.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "NotAllowedError") onBlocked();
+    });
+
+  const drop = (id: string) => {
+    const player = players.get(id);
+    if (player) {
+      player.element.pause();
+      player.element.srcObject = null;
+    }
+    players.delete(id);
+  };
+
+  const sync = () => {
+    const joined = new Map(meeting.participants.joined.toArray().map((p) => [p.id, p]));
+    for (const id of [...players.keys()]) if (!joined.has(id)) drop(id);
+    for (const [id, p] of joined) {
+      const track = p.audioTrack as MediaStreamTrack | undefined;
+      // A muted person may have no track; their player keeps the last one until they leave.
+      if (!track || players.get(id)?.track === track) continue;
+      drop(id);
+      const element = new Audio();
+      element.autoplay = true;
+      element.srcObject = new MediaStream([track]);
+      players.set(id, { track, element });
+      void play(element);
+    }
+  };
+
+  return {
+    sync,
+    resume: () => Promise.all([...players.values()].map((p) => play(p.element))),
+    stop: () => {
+      for (const id of [...players.keys()]) drop(id);
+    },
+  };
+}
+
+/**
  * Joins the room's call with a token from the server, muted and never with the camera: the
  * browser asks for the microphone only at the first unmute (D72).
  */
@@ -129,42 +192,60 @@ export async function connectVoice(token: string, events: VoiceEvents): Promise<
     authToken: token,
     // Plugging in earphones or earbuds mid-call moves the call's sound and mic to them.
     defaults: { audio: false, video: false, autoSwitchAudioDevice: true },
-    // Without this the core SDK never plays other people's audio (its UI kit does that part);
-    // it is also what makes self.playAudio() and autoplayError do anything.
-    modules: { experimentalAudioPlayback: true },
   });
   let leaving = false;
+  let muteTimer: ReturnType<typeof setTimeout> | undefined;
+  const others = playOthers(meeting, events.needsTap);
 
-  const update = () => events.people(peopleIn(meeting));
+  const update = () => {
+    others.sync();
+    events.people(peopleIn(meeting, muteTimer !== undefined));
+  };
+  const cancelMute = () => {
+    clearTimeout(muteTimer);
+    muteTimer = undefined;
+  };
   meeting.participants.joined.on("participantJoined", update);
   meeting.participants.joined.on("participantLeft", update);
   meeting.participants.joined.on("audioUpdate", update);
   meeting.self.on("audioUpdate", update);
-  // The SDK reports every failed play(), including AbortError when a newly added track restarts
-  // its audio element; only NotAllowedError means the browser is waiting for a tap.
-  meeting.self.on("autoplayError", (error) => {
-    if (error.name === "NotAllowedError") events.needsTap();
-  });
 
   await meeting.join();
   update();
-  const speaking = watchSpeaking(meeting, events.speaking);
+  const speaking = watchSpeaking(meeting, () => muteTimer !== undefined, events.speaking);
   meeting.self.on("roomLeft", () => {
+    cancelMute();
     speaking.stop();
+    others.stop();
     if (!leaving) events.ended();
   });
   // Local dev only: the call, for checking its state from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { playdenVoice: meeting });
 
   return {
-    setMuted: (muted) => (muted ? meeting.self.disableAudio() : meeting.self.enableAudio()),
-    // Typed as a Promise, but the SDK can return undefined; async keeps callers' .catch safe.
+    setMuted: async (muted) => {
+      if (!muted) {
+        const wasMuting = muteTimer !== undefined;
+        cancelMute();
+        if (wasMuting) update();
+        else await meeting.self.enableAudio();
+        return;
+      }
+      if (muteTimer !== undefined || !meeting.self.audioEnabled) return;
+      muteTimer = setTimeout(() => {
+        muteTimer = undefined;
+        void meeting.self.disableAudio().finally(update);
+      }, MUTE_TAIL_MS);
+      update();
+    },
     resumeAudio: async () => {
-      await Promise.all([meeting.self.playAudio(), speaking.resume()]);
+      await Promise.all([others.resume(), speaking.resume()]);
     },
     leave: async () => {
       leaving = true;
+      cancelMute();
       speaking.stop();
+      others.stop();
       await meeting.leave();
     },
   };
