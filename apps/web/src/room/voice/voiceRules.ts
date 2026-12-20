@@ -76,3 +76,8 @@ export function peopleInCall(
   }
   return [...people].map(([id, muted]) => ({ id, muted }));
 }
+
+/** A device dropped from the call (kicked, or its connection died) rejoins after this (D75). */
+export const REJOIN_DELAY_MS = 3_000;
+/** Dropped again this soon after rejoining on its own: give up until Join voice, not loop. */
+export const REJOIN_GIVE_UP_MS = 60_000;

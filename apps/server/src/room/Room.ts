@@ -303,6 +303,9 @@ export class Room extends DurableObject<Env> {
         await join;
         break;
       }
+      case "voice.leave":
+        await this.leaveVoice(attachmentOf(ws).userId);
+        break;
       case "move": {
         const limit = moveLimitFor(gameOf(await this.store.load()));
         const { ok, bucket } = takeToken(this.moveBuckets.get(ws), Date.now(), limit);
@@ -331,8 +334,8 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Hands this person a token for the room's voice call, creating the RealtimeKit meeting on
-   * first use. Someone who joined before keeps their participant and gets a fresh token, after
-   * their leftover connections are kicked (D75).
+   * first use. Someone who joined before keeps their participant and gets a fresh token. No kick
+   * here: RealtimeKit may carry a kick out late and hit the new connection (D75).
    */
   private async joinVoice(ws: WebSocket): Promise<void> {
     const info = await this.info();
@@ -351,7 +354,6 @@ export class Room extends DurableObject<Env> {
         await this.ctx.storage.put(VOICE_KEY, voice);
       }
       const known = voice.participants[userId];
-      if (known) await this.kickQuietly(kit, voice.meetingId, known);
       let token = known ? await kit.refreshToken(voice.meetingId, known) : null;
       if (!token) {
         const added = await kit.addParticipant(voice.meetingId, {
@@ -373,7 +375,7 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** Takes someone with no connection left out of the voice call (D75), in turn with joins. */
+  /** Takes someone out of the voice call (D75), in turn with joins: every connection of theirs. */
   private leaveVoice(userId: string): Promise<void> {
     const credentials = voiceCredentials(this.env);
     if (!credentials) return Promise.resolve();

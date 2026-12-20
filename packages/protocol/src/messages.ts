@@ -98,6 +98,11 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("game.resync") }),
   /** Join the room's voice call (D70): the room answers `voice.token` or `voice.failed`. */
   z.strictObject({ type: z.literal("voice.join") }),
+  /**
+   * This device left the call (Leave voice, idle, or its call dropped): the room kicks its
+   * connections, as the SDK's own goodbye can stall in a background tab (D75).
+   */
+  z.strictObject({ type: z.literal("voice.leave") }),
 ]);
 
 export const serverMessageSchema = z.discriminatedUnion("type", [

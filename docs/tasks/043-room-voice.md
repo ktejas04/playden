@@ -21,7 +21,7 @@ Room-level voice, and no-voice games taking their players out of it (`voice` in 
 7. Speaking lights come from measuring each unmuted person's loudness (`SPEAKING_LEVEL`, `SPEAKING_HOLD_MS` in `voiceRules.ts`), several at once; the SDK's `activeSpeaker` names only the loudest, and only when that changes.
 8. Mute shows at once but the mic keeps sending for `MUTE_TAIL_MS` (800 ms): a phone's voice reaches others ~0.8 s late, so muting at once lost the last words.
 9. Idle for `IDLE_LEAVE_MS` (10 minutes) — alone in the call, or muted with the page hidden — the device leaves voice with a notice (`idleInVoice`, D74).
-10. A person's last room connection dropping kicks them from the call, and a join kicks their leftover connections before the fresh token (`RealtimeKit.kick`); browsers count each person once (`peopleInCall`) and a kicked device rejoins on its own (D75).
+10. The room kicks someone from the call (`RealtimeKit.kick`) when their last room connection drops or their device sends `voice.leave` (Leave voice, idle leave, a dropped call); joins don't kick. A kicked or dropped device rejoins after `REJOIN_DELAY_MS`, giving up if it drops again within `REJOIN_GIVE_UP_MS`; the reason voice is off shows under Join voice; browsers count each person once (`peopleInCall`) (D75).
 
 ## Tunnel testing (D71)
 1. `cloudflared tunnel --url http://localhost:5173` gives an https link; Vite allows `*.trycloudflare.com`.

@@ -2,7 +2,7 @@ import type { ClientMessage, VoiceAnswer } from "@playden/protocol";
 import { toast } from "@playden/ui/components/sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type VoiceConnection, type VoicePerson, connectVoice, preloadVoice } from "./realtimeKit";
-import { IDLE_LEAVE_MS, idleInVoice } from "./voiceRules";
+import { IDLE_LEAVE_MS, REJOIN_DELAY_MS, REJOIN_GIVE_UP_MS, idleInVoice } from "./voiceRules";
 
 /** No answer to Join voice by then (connection dropped, or asked again too soon): give up. */
 const ANSWER_TIMEOUT_MS = 10_000;
@@ -20,6 +20,8 @@ export interface Voice {
   /** Who is talking right now. */
   speaking: ReadonlySet<string>;
   muted: boolean;
+  /** Why this device is out of the call after leaving it or a failed join; null otherwise. */
+  offReason: string | null;
   /** Others' audio is blocked until a tap (iPhone). */
   needsTap: boolean;
   /** Back into the call after Leave voice (or a failed join). */
@@ -50,8 +52,12 @@ export function useVoice(
   const [people, setPeople] = useState<VoicePerson[]>([]);
   const [speaking, setSpeaking] = useState<ReadonlySet<string>>(nobody);
   const [needsTap, setNeedsTap] = useState(false);
-  /** Bumped when the room kicks this device, so the auto-join below runs again. */
+  const [offReason, setOffReason] = useState<string | null>(null);
+  /** Bumped to rejoin after a drop (D75), so the auto-join below runs again. */
   const [rejoins, setRejoins] = useState(0);
+  const rejoinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** When this device last rejoined on its own, to give up on a call that keeps dropping. */
+  const lastRejoin = useRef(-Infinity);
   const connection = useRef<VoiceConnection | null>(null);
   const phaseRef = useRef<VoicePhase>("off");
   const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -71,6 +77,7 @@ export function useVoice(
     (message: string) => {
       moveTo("off");
       setOptedOut(true);
+      setOffReason(message);
       toast.error(message);
     },
     [moveTo],
@@ -90,9 +97,30 @@ export function useVoice(
     const current = connection.current;
     connection.current = null;
     clearTimeout(answerTimer.current);
+    // The room kicks this device too: the SDK's goodbye can stall in a background tab (D75).
+    if (phaseRef.current !== "off") send({ type: "voice.leave" });
     moveTo("off");
     void current?.leave().catch(() => undefined);
-  }, [moveTo]);
+  }, [send, moveTo]);
+
+  /** Out of the call without leaving it (kicked, or the connection died): back in shortly (D75). */
+  const dropped = useCallback(
+    (kicked: boolean) => {
+      connection.current = null;
+      if (!kicked) send({ type: "voice.leave" });
+      if (performance.now() - lastRejoin.current < REJOIN_GIVE_UP_MS) {
+        fail("Voice keeps dropping. Tap Join voice to try again.");
+        return;
+      }
+      moveTo("off");
+      clearTimeout(rejoinTimer.current);
+      rejoinTimer.current = setTimeout(() => {
+        lastRejoin.current = performance.now();
+        setRejoins((n) => n + 1);
+      }, REJOIN_DELAY_MS);
+    },
+    [send, moveTo, fail],
+  );
 
   // In the call whenever it's allowed and not left on purpose; out of it otherwise.
   useEffect(() => {
@@ -100,8 +128,15 @@ export function useVoice(
     else if (live) connect();
   }, [available, optedOut, live, rejoins, connect, disconnect]);
 
-  const join = useCallback(() => setOptedOut(false), []);
-  const leave = useCallback(() => setOptedOut(true), []);
+  const join = useCallback(() => {
+    lastRejoin.current = -Infinity;
+    setOffReason(null);
+    setOptedOut(false);
+  }, []);
+  const leave = useCallback(() => {
+    setOffReason("You left voice.");
+    setOptedOut(true);
+  }, []);
 
   const answer = useCallback(
     (reply: VoiceAnswer) => {
@@ -115,15 +150,8 @@ export function useVoice(
         people: setPeople,
         speaking: setSpeaking,
         needsTap: () => setNeedsTap(true),
-        kicked: () => {
-          connection.current = null;
-          moveTo("off");
-          setRejoins((n) => n + 1);
-        },
-        ended: () => {
-          connection.current = null;
-          fail("You were disconnected from voice. Tap Join voice to reconnect.");
-        },
+        kicked: () => dropped(true),
+        ended: () => dropped(false),
       }).then(
         (opened) => {
           // Left (or left the room) while it was connecting.
@@ -140,7 +168,7 @@ export function useVoice(
         },
       );
     },
-    [moveTo, fail],
+    [moveTo, fail, dropped],
   );
 
   const toggleMute = useCallback(() => {
@@ -173,6 +201,7 @@ export function useVoice(
     if (!idle) return;
     const timer = setTimeout(() => {
       setOptedOut(true);
+      setOffReason(`Left voice after ${IDLE_LEAVE_MS / 60_000} idle minutes.`);
       toast.info(
         `Left voice after ${IDLE_LEAVE_MS / 60_000} idle minutes. Tap Join voice to come back.`,
       );
@@ -184,6 +213,7 @@ export function useVoice(
   useEffect(
     () => () => {
       clearTimeout(answerTimer.current);
+      clearTimeout(rejoinTimer.current);
       void connection.current?.leave().catch(() => undefined);
       connection.current = null;
     },
@@ -197,6 +227,7 @@ export function useVoice(
     people,
     speaking,
     muted,
+    offReason,
     needsTap,
     join,
     leave,

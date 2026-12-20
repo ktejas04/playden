@@ -19,16 +19,21 @@ import type { Voice } from "./useVoice";
 export function VoiceBar({ voice }: { voice: Voice }) {
   if (voice.phase !== "on") {
     return (
-      <Button
-        variant="outline"
-        size="lg"
-        className="w-full"
-        disabled={voice.phase === "joining" || !voice.available}
-        onClick={voice.join}
-      >
-        <HeadphonesIcon className="size-5" />
-        {voice.phase === "joining" ? "Joining voice…" : "Join voice"}
-      </Button>
+      <div className="flex flex-col gap-2">
+        <Button
+          variant="outline"
+          size="lg"
+          className="w-full"
+          disabled={voice.phase === "joining" || !voice.available}
+          onClick={voice.join}
+        >
+          <HeadphonesIcon className="size-5" />
+          {voice.phase === "joining" ? "Joining voice…" : "Join voice"}
+        </Button>
+        {voice.phase === "off" && voice.offReason && (
+          <p className="text-sm text-muted-foreground">{voice.offReason}</p>
+        )}
+      </div>
     );
   }
   const count = voice.people.length;

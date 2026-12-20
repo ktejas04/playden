@@ -67,11 +67,21 @@ describe("room voice (D70)", () => {
     const second = await connect(code, asha.cookie);
     second.send({ type: "voice.join" });
     expect(await second.next(isVoice)).toEqual({ type: "voice.token", token: "fresh-1" });
-    // Leftover connections (a killed app's ghost) are kicked before the new token.
-    expect(paths.slice(-2)).toEqual([
-      "/meetings/meeting-1/active-session/kick",
-      "/meetings/meeting-1/participants/participant-1/token",
-    ]);
+    // No kick before the token: a late kick could hit the new connection (D75).
+    expect(paths.at(-1)).toBe("/meetings/meeting-1/participants/participant-1/token");
+    expect(paths).not.toContain("/meetings/meeting-1/active-session/kick");
+  });
+
+  it("takes someone out of the call when they say they left voice (D75)", async () => {
+    const paths = stubRealtimeKit();
+    const asha = await member("voice-leave", "Asha");
+    const code = await createRoom(asha.cookie);
+    const a = await connect(code, asha.cookie);
+    a.send({ type: "voice.join" });
+    await a.next(isVoice);
+    a.send({ type: "voice.leave" });
+    await settle();
+    expect(paths.at(-1)).toBe("/meetings/meeting-1/active-session/kick");
   });
 
   it("takes someone out of the call when their connection drops (D75)", async () => {
