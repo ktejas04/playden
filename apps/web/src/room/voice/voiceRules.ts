@@ -18,3 +18,25 @@ export function stepsOutOfVoice(
   if (!session || !seated || gameVoice === "room") return false;
   return wasOut || session.phase !== "setup";
 }
+
+/** Loudness (RMS of samples in -1…1) from which someone counts as talking; hiss sits under ~0.01. */
+export const SPEAKING_LEVEL = 0.02;
+/** Still lit this long after the last loud moment: covers gaps between words, not between sentences. */
+export const SPEAKING_HOLD_MS = 300;
+/** How often everyone's loudness is read. */
+export const SPEAKING_CHECK_MS = 100;
+
+/** Root mean square of one block of audio samples. */
+export function audioLevel(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
+}
+
+/** Who is speaking at `now`, from when each person was last at the speaking level. */
+export function speakingNow(lastLoud: ReadonlyMap<string, number>, now: number): Set<string> {
+  const speaking = new Set<string>();
+  for (const [id, at] of lastLoud) if (now - at <= SPEAKING_HOLD_MS) speaking.add(id);
+  return speaking;
+}

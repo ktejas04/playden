@@ -3,10 +3,10 @@ import { toast } from "@playden/ui/components/sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type VoiceConnection, type VoicePerson, connectVoice, preloadVoice } from "./realtimeKit";
 
-/** How long someone shows as speaking after the call last named them the loudest. */
-const SPEAKING_HOLD_MS = 1_500;
 /** No answer to Join voice by then (connection dropped, or asked again too soon): give up. */
 const ANSWER_TIMEOUT_MS = 10_000;
+
+const nobody: ReadonlySet<string> = new Set();
 
 export type VoicePhase = "off" | "joining" | "on";
 
@@ -16,7 +16,8 @@ export interface Voice {
   available: boolean;
   /** Everyone in the room's call, this device included. */
   people: VoicePerson[];
-  speakingId: string | null;
+  /** Who is talking right now. */
+  speaking: ReadonlySet<string>;
   muted: boolean;
   /** Others' audio is blocked until a tap (iPhone). */
   needsTap: boolean;
@@ -46,11 +47,10 @@ export function useVoice(
   /** Left on purpose, or a join failed: stays out until Join voice, so nothing retries in a loop. */
   const [optedOut, setOptedOut] = useState(false);
   const [people, setPeople] = useState<VoicePerson[]>([]);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState<ReadonlySet<string>>(nobody);
   const [needsTap, setNeedsTap] = useState(false);
   const connection = useRef<VoiceConnection | null>(null);
   const phaseRef = useRef<VoicePhase>("off");
-  const speakingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const moveTo = useCallback((next: VoicePhase) => {
@@ -58,7 +58,7 @@ export function useVoice(
     setPhase(next);
     if (next === "off") {
       setPeople([]);
-      setSpeakingId(null);
+      setSpeaking(nobody);
       setNeedsTap(false);
     }
   }, []);
@@ -110,11 +110,7 @@ export function useVoice(
       }
       connectVoice(reply.token, {
         people: setPeople,
-        speaking: (personId) => {
-          setSpeakingId(personId);
-          clearTimeout(speakingTimer.current);
-          speakingTimer.current = setTimeout(() => setSpeakingId(null), SPEAKING_HOLD_MS);
-        },
+        speaking: setSpeaking,
         needsTap: () => setNeedsTap(true),
         ended: () => {
           connection.current = null;
@@ -159,7 +155,6 @@ export function useVoice(
   // Leaving the room screen ends the call.
   useEffect(
     () => () => {
-      clearTimeout(speakingTimer.current);
       clearTimeout(answerTimer.current);
       void connection.current?.leave().catch(() => undefined);
       connection.current = null;
@@ -172,7 +167,7 @@ export function useVoice(
     phase: phase === "off" && available && !optedOut ? "joining" : phase,
     available,
     people,
-    speakingId,
+    speaking,
     muted: people[0]?.muted ?? true,
     needsTap,
     join,

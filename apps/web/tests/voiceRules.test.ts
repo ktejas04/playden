@@ -1,6 +1,12 @@
 import type { GameSession } from "@playden/protocol";
 import { describe, expect, it } from "vitest";
-import { stepsOutOfVoice } from "../src/room/voice/voiceRules";
+import {
+  SPEAKING_HOLD_MS,
+  SPEAKING_LEVEL,
+  audioLevel,
+  speakingNow,
+  stepsOutOfVoice,
+} from "../src/room/voice/voiceRules";
 
 const session = (fields: Partial<GameSession>): GameSession => ({
   id: 1,
@@ -39,5 +45,39 @@ describe("who steps out of the room's voice call (D72)", () => {
 
   it("nobody steps out of a game that keeps the room's call", () => {
     expect(stepsOutOfVoice(session({}), "room", "a", false)).toBe(false);
+  });
+});
+
+describe("audioLevel", () => {
+  it("is 0 for silence and the RMS of the samples otherwise", () => {
+    expect(audioLevel(new Float32Array(4))).toBe(0);
+    expect(audioLevel(Float32Array.from([0.5, -0.5, 0.5, -0.5]))).toBeCloseTo(0.5);
+    expect(audioLevel(new Float32Array(0))).toBe(0);
+  });
+
+  it("puts background hiss below the speaking level and talk above it", () => {
+    expect(audioLevel(Float32Array.from([0.005, -0.005]))).toBeLessThan(SPEAKING_LEVEL);
+    expect(audioLevel(Float32Array.from([0.1, -0.1]))).toBeGreaterThanOrEqual(SPEAKING_LEVEL);
+  });
+});
+
+describe("speakingNow", () => {
+  const now = 10_000;
+
+  it("is everyone loud within the hold, in no particular order", () => {
+    const lastLoud = new Map([
+      ["a", now],
+      ["b", now - SPEAKING_HOLD_MS],
+      ["c", now - SPEAKING_HOLD_MS - 1],
+    ]);
+    expect([...speakingNow(lastLoud, now)].sort()).toEqual(["a", "b"]);
+  });
+
+  it("goes quiet in a pause between sentences and lights again on the next one", () => {
+    const lastLoud = new Map([["a", now]]);
+    expect(speakingNow(lastLoud, now + 100).has("a")).toBe(true);
+    expect(speakingNow(lastLoud, now + SPEAKING_HOLD_MS + 200).has("a")).toBe(false);
+    lastLoud.set("a", now + 900);
+    expect(speakingNow(lastLoud, now + 950).has("a")).toBe(true);
   });
 });

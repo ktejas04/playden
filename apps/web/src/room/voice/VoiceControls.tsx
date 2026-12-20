@@ -114,7 +114,7 @@ export function VoiceButton({ voice }: { voice: Voice }) {
 export function VoiceMark({ voice, personId }: { voice: Voice; personId: string }) {
   const person = voice.people.find((p) => p.id === personId);
   if (!person) return null;
-  const speaking = voice.speakingId === personId && !person.muted;
+  const speaking = voice.speaking.has(personId) && !person.muted;
   const Icon = person.muted ? MicOffIcon : MicIcon;
   return (
     <span
