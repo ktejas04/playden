@@ -32,7 +32,7 @@ Room-level voice, and no-voice games taking their players out of it (`voice` in 
 - [x] `pnpm typecheck && pnpm lint && pnpm test` pass (apart from the Sketch Battle word count, which is separate work)
 - [x] Manual: PC speakers, PC wired earphones (unplugging moves sound to the speakers), phone speaker, phone Bluetooth earbuds; two people over the tunnel, both directions; quick unmute-speak-mute keeps the last words; speaking lights
 - [x] Manual: Flip 7 with 3 players: seated players step out at Start, the audience keeps talking, players come back muted after the game; Leave voice → Join voice; the meeting shows INACTIVE after the room closes
-- [ ] Manual, in production: screen lock and switching apps on a phone (dev reloads the page on return: Vite's reconnect), two real accounts
+- [x] Manual, in production: screen lock and switching apps on a phone (dev reloads the page on return: Vite's reconnect), two real accounts; killed app, quick rejoins, airplane mode, Leave voice and idle leave all leave one connection per person (D75); meeting on and off in the dashboard
 
 ## Testing notes
 - Two devices in one room echo on speakers (each mic hears the other's speaker); use earphones on one side.
