@@ -1,4 +1,5 @@
 import { Button } from "@playden/ui/components/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@playden/ui/components/popover";
 import { cn } from "@playden/ui/lib/utils";
 import {
   HeadphoneOffIcon,
@@ -8,6 +9,7 @@ import {
   PhoneOffIcon,
   Volume2Icon,
 } from "lucide-react";
+import { useState } from "react";
 import type { Voice } from "./useVoice";
 
 /**
@@ -65,13 +67,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
  * voice, or a disabled mark while this game sits the player out (D72).
  */
 export function VoiceButton({ voice }: { voice: Voice }) {
-  if (!voice.available) {
-    return (
-      <Button variant="outline" size="icon" aria-label="Voice is off during this game" disabled>
-        <HeadphoneOffIcon className="size-5" />
-      </Button>
-    );
-  }
+  if (!voice.available) return <VoiceOffNote />;
   if (voice.phase !== "on") {
     return (
       <Button
@@ -127,5 +123,32 @@ export function VoiceMark({ voice, personId }: { voice: Voice; personId: string 
     >
       <Icon className="size-4" />
     </span>
+  );
+}
+
+/** Why voice is off for a seated player (D72): on hover with a mouse, on tap on a phone. */
+function VoiceOffNote() {
+  const [open, setOpen] = useState(false);
+  const hover = (next: boolean) => (event: React.PointerEvent) => {
+    if (event.pointerType === "mouse") setOpen(next);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Voice is off during this game"
+          className="text-muted-foreground"
+          onPointerEnter={hover(true)}
+          onPointerLeave={hover(false)}
+        >
+          <HeadphoneOffIcon className="size-5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="end" className="w-auto p-3 text-sm">
+        Voice is off while you play.
+      </PopoverContent>
+    </Popover>
   );
 }
